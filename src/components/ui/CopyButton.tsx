@@ -4,6 +4,7 @@ import { Icon } from './Icon';
 interface CopyButtonProps {
   text: string;
   label?: string;
+  onCopied?: () => void;
   size?: 'sm' | 'md';
 }
 
@@ -18,17 +19,19 @@ const SIZES = {
  * the only button shape the marketing site actually uses — the rest of
  * the UI is inline-styled.
  */
-export function CopyButton({ text, label = 'Copy', size = 'sm' }: CopyButtonProps) {
+export function CopyButton({ text, label = 'Copy', size = 'sm', onCopied }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
   const sz = SIZES[size];
-  const onClick = () => {
+  const onClick = async () => {
     try {
-      navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      await navigator.clipboard.writeText(text);
     } catch {
-      // ignore; clipboard write may fail on insecure contexts
+      // A denied or unavailable clipboard leaves the original button label.
+      return;
     }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+    onCopied?.();
   };
   return (
     <button

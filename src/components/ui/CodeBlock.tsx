@@ -6,11 +6,12 @@ interface CodeBlockProps {
   title?: ReactNode;
   copy?: string;
   copyLabel?: string;
+  onCopied?: () => void;
   size?: 'sm' | 'md' | 'lg';
   style?: CSSProperties;
 }
 
-export function CodeBlock({ children, title, copy, copyLabel = 'Copy', size = 'md', style }: CodeBlockProps) {
+export function CodeBlock({ children, title, copy, copyLabel = 'Copy', size = 'md', style, onCopied }: CodeBlockProps) {
   const fs = size === 'sm' ? 12 : size === 'lg' ? 14 : 13;
   return (
     <div
@@ -66,7 +67,7 @@ export function CodeBlock({ children, title, copy, copyLabel = 'Copy', size = 'm
             background: 'rgba(255,255,255,0.015)',
           }}
         >
-          <CopyButton text={copy} label={copyLabel} size="sm" />
+          <CopyButton text={copy} label={copyLabel} size="sm" onCopied={onCopied} />
         </div>
       )}
     </div>

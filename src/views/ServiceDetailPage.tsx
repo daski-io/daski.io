@@ -14,7 +14,7 @@ export function ServiceDetailPage({ service, explorerUrl, gatewayUrl, siteUrl }:
   return (
     <div style={{ background: 'var(--pro-bg)' }}>
       <ServiceHero service={service} />
-      <AgentPromptSection pad="0 32px 40px" gatewayUrl={gatewayUrl} siteUrl={siteUrl} serviceName={service.name} />
+      <AgentPromptSection placement="service" pad="0 32px 40px" gatewayUrl={gatewayUrl} siteUrl={siteUrl} serviceName={service.name} />
       <ProviderAndRailDetails service={service} explorerUrl={explorerUrl} />
       <ServicePurchasesAndUsage service={service} />
       <ServiceSkillsTable service={service} />
