@@ -35,6 +35,16 @@ with this instance's public `GATEWAY_URL`, `SITE_URL`, and network. The copied
 agent prompt points at the website's `/skills/setup.md`; each service page
 shows it above "provided by", naming that service.
 
+Successful setup-prompt button copies can be counted in the site's HTTP logs.
+Filter the website service by method `POST`, status `204`, and paths starting
+with `/events/prompt-copy/`. The path has three bounded dimensions: prompt
+placement (home, agents, service), source (`utm_source`) and creative
+(`utm_content`) from the page containing the button. The event omits the
+prompt, full URL, referrer and user identifiers. Missing tags use `direct`
+and `untagged`; unknown tags use `other`. Counts are individual successful
+button writes. Browsers that block the request, manual text selection, copies
+outside the site, setup completions and payments are outside this measure.
+
 The mainnet site routes an agent asked to use the testnet to the testnet site:
 a `{{#MAINNET}}` … `{{/MAINNET}}` block in `setup.md` and `SKILL.md` (markers
 on their own lines), a Testnet section in `/llms.txt`, one line in the MCP
