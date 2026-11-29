@@ -80,7 +80,7 @@ export function AgentsPage({ gatewayUrl, siteUrl }: { gatewayUrl: string | null;
         </div>
       </Section>
 
-      <AgentPromptSection pad="48px 32px 0" gatewayUrl={gatewayUrl} siteUrl={siteUrl} />
+      <AgentPromptSection placement="agents" pad="48px 32px 0" gatewayUrl={gatewayUrl} siteUrl={siteUrl} />
     </div>
   );
 }
