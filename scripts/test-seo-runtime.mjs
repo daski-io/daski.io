@@ -243,6 +243,16 @@ try {
     for (const kicker of ['skills offered', 'owner actions', 'free skills']) {
       assert.ok(pageText.toLowerCase().includes(kicker), kicker);
     }
+    // A free skill that declares a file input says so: the field, its types and size, and how to send the file.
+    const fileSkill = service.freeSkills.find(skill => skill.fileInputs?.length);
+    assert.ok(fileSkill);
+    const fileRows = disclosures.filter(html => visibleText(html).includes('File upload:'));
+    assert.equal(fileRows.length, 1);
+    assert.ok(visibleText(fileRows[0].split('</summary>')[0]).includes(fileSkill.skillId));
+    assert.ok(visibleText(fileRows[0]).includes('provider A2A · file upload'));
+    assert.ok(visibleText(fileRows[0]).includes(
+      'File upload: photoUrl takes an HTTPS link to the file or the file itself (image/jpeg, image/png; up to 10 MB).'));
+    assert.ok(visibleText(fileRows[0]).includes('Attach the file to the daski_call_free_skill MCP tool, or use daski free-skill --file.'));
     const provider = await page(`/provider/${service.providerAgentId}`);
     assert.match(provider.title, /services and reputation/);
     await page(`/service/${missingId}`, 404);

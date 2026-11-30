@@ -5,6 +5,7 @@ import {
   type PublicSkill,
   type ServiceDetail,
 } from '../../lib/api';
+import { fileSizeLimit, type FreeSkillFileInput } from '../../lib/fileInputs';
 import { Mono } from '../ui/Mono';
 import { Section } from '../ui/Section';
 import { SectionHead } from '../ui/SectionHead';
@@ -76,10 +77,13 @@ export function ServiceSkillsTable({ service }: { service: ServiceDetail }) {
               cells: [
                 <SkillName key="name" name={skill.name} id={skill.skillId} />,
                 <Mono key="price" style={{ fontSize: 13 }}>free</Mono>,
-                <Mono key="access" style={{ fontSize: 13 }}>provider A2A</Mono>,
+                <Mono key="access" style={{ fontSize: 13 }}>
+                  {skill.fileInputs.length > 0 ? 'provider A2A · file upload' : 'provider A2A'}
+                </Mono>,
               ],
               description: skill.description,
               documentationUrl: skill.documentationUrl,
+              note: skill.fileInputs.length > 0 ? <FileInputsNote fileInputs={skill.fileInputs} /> : null,
             }))}
           />
         </Section>
@@ -93,6 +97,7 @@ interface DisclosureRow {
   cells: ReactNode[];
   description: string | null;
   documentationUrl: string | null;
+  note?: ReactNode;
 }
 
 function DisclosureTable({ columns, headings, rows }: {
@@ -118,7 +123,7 @@ function DisclosureTable({ columns, headings, rows }: {
                   <span className="dk-skill-chevron">▾</span>
                 </span>
               </summary>
-              <SkillDescription description={row.description} documentationUrl={row.documentationUrl} />
+              <SkillDescription description={row.description} documentationUrl={row.documentationUrl} note={row.note ?? null} />
             </details>
           ))}
         </div>
@@ -147,15 +152,35 @@ export function actionEffect(action: Pick<PublicOwnerAction, 'destructive'>): st
   return action.destructive ? 'destructive' : 'standard';
 }
 
-function SkillDescription({ description, documentationUrl }: {
+// A free skill that also takes the file itself: each field, what it accepts, and the two ways to send the file.
+function FileInputsNote({ fileInputs }: { fileInputs: FreeSkillFileInput[] }) {
+  return (
+    <div style={{ marginTop: 10 }}>
+      {fileInputs.map((input) => (
+        <div key={input.field}>
+          {'File upload: '}<Mono style={{ fontSize: 12.5 }}>{input.field}</Mono>
+          {` takes an HTTPS link to the file or the file itself (${input.mediaTypes.join(', ')}; up to ${fileSizeLimit(input.maxBytes)}).`}
+        </div>
+      ))}
+      <div>
+        {'Attach the file to the '}<Mono style={{ fontSize: 12.5 }}>daski_call_free_skill</Mono>
+        {' MCP tool, or use '}<Mono style={{ fontSize: 12.5 }}>daski free-skill --file</Mono>{'.'}
+      </div>
+    </div>
+  );
+}
+
+function SkillDescription({ description, documentationUrl, note }: {
   description: string | null;
   documentationUrl: string | null;
+  note: ReactNode;
 }) {
   return (
     <div style={{ padding: '0 20px 18px' }}>
       <div style={descriptionCardStyle}>
         <Mono dim style={{ fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>description</Mono>
         <div>{description ?? 'The provider has not published a description for this action.'}</div>
+        {note}
         {documentationUrl && (
           <a href={documentationUrl} target="_blank" rel="noreferrer" className="dk-link-mint" style={{ display: 'inline-block', marginTop: 10 }}>
             Provider documentation

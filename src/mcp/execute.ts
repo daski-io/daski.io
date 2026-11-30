@@ -1,6 +1,7 @@
 import type { GuideFile } from '../lib/agentGuides.ts';
 import { GatewayClient, GatewayError } from './gateway.ts';
 import { mcpError, mcpJson, type McpToolResult } from './result.ts';
+import { callFreeSkill, type FreeSkillAccess } from './freeSkill.ts';
 
 export type ReadGuide = (file: GuideFile) => { content: string; sha256: string; url: string };
 const part = (value: unknown) => encodeURIComponent(String(value));
@@ -114,8 +115,10 @@ function supportResult(value: Record<string, unknown>) {
 }
 
 export async function executeTool(name: string, args: Record<string, unknown>, meta: Record<string, unknown> | undefined,
-  gateway: GatewayClient, readGuide: ReadGuide): Promise<McpToolResult> {
+  gateway: GatewayClient, readGuide: ReadGuide, freeSkills?: FreeSkillAccess): Promise<McpToolResult> {
   try {
+    // Free skills create no order, so a sales pause does not stop them.
+    if (name === 'daski_call_free_skill' && freeSkills) return await callFreeSkill(args, gateway, freeSkills);
     if (name === 'daski_get_setup_guide') {
       const topic = String(args.topic ?? 'setup');
       const guide = readGuide(`${topic}.md` as GuideFile);

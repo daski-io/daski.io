@@ -2,6 +2,7 @@ import { parseRailMetadata } from './railMetadata.ts';
 import { atomicUsdc, reputationRate } from './displayFormat.ts';
 import { recoveredAsCompleted } from './recoveredAsCompleted.ts';
 import { assertGatewayChain } from './chains.ts';
+import { optionalFileInputs, type FreeSkillFileInput } from './fileInputs.ts';
 
 export { atomicUsdc, formatDuration, reputationRate } from './displayFormat.ts';
 
@@ -118,12 +119,15 @@ export interface PublicOwnerAction {
   destructive: boolean;
 }
 
-// A free skill the provider serves on its own A2A endpoint.
+// A free skill the provider serves on its own A2A endpoint. `fileInputs`
+// names the input fields that also take the file itself (empty when none, or
+// when the gateway's declaration is malformed).
 export interface PublicFreeSkill {
   skillId: string;
   name: string;
   description: string;
   documentationUrl: string | null;
+  fileInputs: FreeSkillFileInput[];
 }
 
 export interface PublicService {
@@ -451,13 +455,14 @@ function parseOwnerAction(value: unknown): PublicOwnerAction {
   };
 }
 
-function parseFreeSkill(value: unknown): PublicFreeSkill {
+function parseFreeSkill(value: unknown, agentCardUrl: string): PublicFreeSkill {
   const item = record(value, 'free skill');
   return {
     skillId: text(item.skillId, 'free skill ID', 96),
     name: text(item.name, 'free skill name', 160),
     description: multilineText(item.description, 'free skill description'),
     documentationUrl: nullableHttpsUrl(item.documentationUrl, 'free skill documentation URL'),
+    fileInputs: optionalFileInputs(item.fileInputs, agentCardUrl),
   };
 }
 
@@ -543,7 +548,8 @@ function parsePublicService(value: unknown): PublicService {
     },
     skills,
     ownerActions: optionalEntries(item.ownerActions, parseOwnerAction),
-    freeSkills: optionalEntries(item.freeSkills, parseFreeSkill),
+    // The service is refused above when its Agent Card URL is not credential-free HTTPS.
+    freeSkills: optionalEntries(item.freeSkills, (entry) => parseFreeSkill(entry, String(item.agentCardUrl))),
     freshness: {
       lastValidatedAt: nullableTimestamp(
         freshness.lastValidatedAt,

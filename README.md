@@ -4,7 +4,7 @@ status: canonical
 authority: current repository implementation and approved maintainer workflow
 owner: repository maintainers
 effective-date: 2026-10-16
-last-verified: 2026-11-26 (order deliverables tool and guide rule; MCP argument forms, JSON-only clients); 2026-11-25 (testnet route from the mainnet agent interface); 2026-10-30 (native skill disclosures; other guidance retains its dates; no live release verification)
+last-verified: 2026-11-30 (free skill tool with file inputs; public-HTTPS provider requests); 2026-11-26 (order deliverables tool and guide rule; MCP argument forms, JSON-only clients); 2026-11-25 (testnet route from the mainnet agent interface); 2026-10-30 (native skill disclosures; other guidance retains its dates; no live release verification)
 supersedes: repository-wide agent files as the home of general repository guidance
 superseded-by: none
 sensitivity: public-safe
@@ -117,6 +117,21 @@ arguments besides the payer; MCP cannot sign, so the agent calls and signs each
 one. The server instructions and every guide give the one rule: after
 `FULFILLED`, get the order's deliverables (`daski order deliverables` from
 buyer CLI 0.5.16).
+`daski_call_free_skill` calls a provider's free skill the way the buyer CLI's
+`daski free-skill` does: it finds the service in the gateway's
+`/public/v3/services`, reads the JSON-RPC endpoint from the service's agent
+card (on the card's own origin) and sends the A2A `SendMessage`, polling the
+task for up to 30 seconds. Unlike gateway calls, these requests go to
+addresses a provider chose, so they are public HTTPS only
+(`src/mcp/publicHttps.ts`): no credentials, every resolved address public,
+the connection pinned to the checked address, no redirects, a timeout and a
+size limit. The answer comes back base64-encoded in `untrustedResult`. The
+tool declares `_meta["openai/fileParams"] = ["file"]`, so an OpenAI client can
+attach a file; when the skill declares `fileInputs`, the file's temporary
+`download_url` goes into that field for the provider to fetch, and nothing
+else of the file object is sent. The link is never logged, never repeated in
+an error, and replaced with `[file link]` wherever the provider's answer
+repeats it. A sales pause does not stop free skills, which create no order.
 `/.well-known/mcp.json` publishes the website
 transport with capabilities and supported CLI versions from the gateway.
 The setup guide reads the live CLI pin rather than duplicating it in prose.

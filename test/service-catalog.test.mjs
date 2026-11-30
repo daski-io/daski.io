@@ -10,6 +10,7 @@ import {
   serviceCardData,
   servicePath,
 } from '../src/lib/api.ts';
+import { fileSizeLimit } from '../src/lib/fileInputs.ts';
 
 const serviceIndex = JSON.parse(readFileSync(
   new URL('./vectors/public-v3-services.json', import.meta.url),
@@ -208,6 +209,19 @@ test('parses owner actions and free skills alongside the listings', () => {
     name: 'Get Pricing',
     description: 'Current analysis prices. Free; call the provider directly.',
     documentationUrl: 'https://provider.example/skills/get-pricing.md',
+    fileInputs: [],
+  }, {
+    skillId: 'check-sample-photo',
+    name: 'Check Sample Photo',
+    description: 'Check a photo of a sample before you send it. Free; call the provider directly.\n' +
+      'Give an HTTPS link in photoUrl, or upload the file and use the returned input.',
+    documentationUrl: 'https://provider.example/skills/check-sample-photo.md',
+    fileInputs: [{
+      field: 'photoUrl',
+      mediaTypes: ['image/jpeg', 'image/png'],
+      maxBytes: 10485760,
+      uploadUrl: 'https://provider.example/files/lab-analysis/check-sample-photo/photoUrl',
+    }],
   }]);
   // Owner actions and free skills never change the listing-derived price.
   assert.equal(priceRange(parsed), '2.5 USDC');
@@ -220,6 +234,57 @@ test('reads a gateway without owner actions or free skills as having none', () =
   const parsed = parseServiceIndex(older).services[0];
   assert.deepEqual(parsed.ownerActions, []);
   assert.deepEqual(parsed.freeSkills, []);
+});
+
+test('a malformed file-input declaration is left out and its free skill kept as taking a link only', () => {
+  const declared = copyServiceIndex().services[0].freeSkills[1];
+  const [entry] = declared.fileInputs;
+  const variants = [
+    [],
+    [entry, { ...entry, field: 'otherUrl' }, { ...entry, field: 'thirdUrl' }, { ...entry, field: 'fourthUrl' }, { ...entry, field: 'fifthUrl' }],
+    [entry, entry],
+    [{ ...entry, field: '1photo' }],
+    [{ ...entry, field: 'photo-url' }],
+    [{ ...entry, mediaTypes: [] }],
+    [{ ...entry, mediaTypes: ['Image/PNG'] }],
+    [{ ...entry, mediaTypes: ['image/png; charset=binary'] }],
+    [{ ...entry, mediaTypes: ['image/*'] }],
+    [{ ...entry, mediaTypes: ['*/*'] }],
+    [{ ...entry, mediaTypes: ['image'] }],
+    [{ ...entry, mediaTypes: Array.from({ length: 17 }, (_, index) => `image/x-${index}`) }],
+    [{ ...entry, maxBytes: 0 }],
+    [{ ...entry, maxBytes: 104_857_601 }],
+    [{ ...entry, maxBytes: 1.5 }],
+    [{ ...entry, maxBytes: '20971520' }],
+    [{ ...entry, uploadUrl: 'http://provider.example/files/lab-analysis/check-sample-photo/photoUrl' }],
+    [{ ...entry, uploadUrl: 'https://elsewhere.example/files/lab-analysis/check-sample-photo/photoUrl' }],
+    [{ ...entry, uploadUrl: 'https://user:secret@provider.example/files/photoUrl' }],
+    [{ ...entry, uploadUrl: 'https://provider.example/files/photoUrl#fragment' }],
+    [{ ...entry, uploadUrl: undefined }],
+    [null],
+    'photoUrl',
+    {},
+  ];
+  for (const fileInputs of variants) {
+    const index = copyServiceIndex();
+    index.services[0].freeSkills[1].fileInputs = fileInputs;
+    const parsed = parseServiceIndex(index).services[0];
+    assert.deepEqual(parsed.freeSkills.map((skill) => skill.skillId), ['get-pricing', 'check-sample-photo'], JSON.stringify(fileInputs));
+    assert.deepEqual(parsed.freeSkills[1].fileInputs, [], JSON.stringify(fileInputs));
+  }
+  // The largest declaration the rules allow, with a key this site does not know, is kept.
+  const widest = copyServiceIndex();
+  widest.services[0].freeSkills[1].fileInputs = ['aUrl', 'bUrl', 'cUrl', 'dUrl'].map((field) => ({ ...entry, field,
+    maxBytes: 104_857_600, mediaTypes: Array.from({ length: 16 }, (_, index) => `image/x-${index}+xml`), label: 'ignored' }));
+  const kept = parseServiceIndex(widest).services[0].freeSkills[1].fileInputs;
+  assert.deepEqual(kept.map((item) => item.field), ['aUrl', 'bUrl', 'cUrl', 'dUrl']);
+  assert.equal(kept[0].label, undefined);
+  // The upload address is kept in its normalized form, as the gateway publishes it.
+  const spelled = copyServiceIndex();
+  spelled.services[0].freeSkills[1].fileInputs = [{ ...entry, uploadUrl: 'https://PROVIDER.example:443/files/photoUrl' }];
+  assert.equal(parseServiceIndex(spelled).services[0].freeSkills[1].fileInputs[0].uploadUrl, 'https://provider.example/files/photoUrl');
+  // Only free skills carry a declaration: a paid listing's is never read.
+  assert.equal(parseServiceIndex(copyServiceIndex()).services[0].skills[0].fileInputs, undefined);
 });
 
 test('leaves out malformed owner actions and free skills without failing the service', () => {
@@ -238,4 +303,13 @@ test('leaves out malformed owner actions and free skills without failing the ser
   assert.deepEqual(parsed.ownerActions.map((action) => action.actionId), ['get-sample-report']);
   assert.deepEqual(parsed.freeSkills, []);
   assert.equal(parsed.skills.length, 1);
+});
+
+test('a file size limit reads in whole or one-decimal units', () => {
+  assert.equal(fileSizeLimit(20_971_520), '20 MB');
+  assert.equal(fileSizeLimit(104_857_600), '100 MB');
+  assert.equal(fileSizeLimit(1_572_864), '1.5 MB');
+  assert.equal(fileSizeLimit(524_288), '512 KB');
+  assert.equal(fileSizeLimit(1_000), '1000 bytes');
+  assert.equal(fileSizeLimit(1), '1 byte');
 });
