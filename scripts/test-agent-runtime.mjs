@@ -118,7 +118,8 @@ try {
   const agents = await (await fetch(siteUrl + '/agents')).text();
   assert.ok(agents.includes(`Fetch ${siteUrl}/skills/setup.md`));
   const listed = await rpc(siteUrl, 'tools/list');
-  assert.deepEqual(listed.tools.map(({name,inputSchema,outputSchema,annotations}) => ({name,inputSchema,outputSchema,annotations})).sort((a,b) => a.name.localeCompare(b.name)), contract.tools);
+  assert.deepEqual(listed.tools.map(({name,inputSchema,outputSchema,annotations,_meta}) => ({name,inputSchema,outputSchema,annotations,...(_meta ? {_meta} : {})})).sort((a,b) => a.name.localeCompare(b.name)), contract.tools);
+  assert.deepEqual(listed.tools.find(tool => tool.name === 'daski_call_free_skill')?._meta, { 'openai/fileParams': ['file'] });
   const guide = await rpc(siteUrl, 'tools/call', { name: 'daski_get_setup_guide', arguments: {} });
   assert.equal(guide.structuredContent.markdown, await (await fetch(siteUrl + '/skills/setup.md')).text());
   const search = await rpc(gatewayUrl, 'tools/call', { name: 'daski_list_outcomes', arguments: { text: 'domain' } });

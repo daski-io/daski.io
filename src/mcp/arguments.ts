@@ -7,14 +7,16 @@
  * other value reaches validation unchanged and fails with a message that names
  * the expected form (tools.ts).
  *
- * Only top-level arguments are touched. `request`, `input` and
- * `authorization` are provider data or signed material and pass byte for byte.
+ * Only top-level arguments are touched. `request`, `input`, `file` and
+ * `authorization` are provider data, an attached file or signed material and
+ * pass byte for byte.
  * The rewrite is deterministic, so a challenge call and its signed retry that
  * send the same arguments still bind the same values.
  */
 const DECIMAL_IDS = new Set(['providerAgentId', 'agentId']);
 const INTEGERS = new Set(['limit', 'offset']);
-const TRIMMED = new Set(['payer', 'payerAddress', 'wallet', 'serviceId', 'outcomeId', 'orderHandle', 'actionId', 'paymentIdentifier']);
+const TRIMMED = new Set(['payer', 'payerAddress', 'wallet', 'serviceId', 'outcomeId', 'orderHandle', 'actionId', 'paymentIdentifier',
+  'skillId', 'serviceSlug', 'fileField']);
 const LOOSE_UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 function normalizeValue(key: string, value: unknown): unknown {

@@ -56,7 +56,9 @@ function fixture(t, responder = () => json({ ok: true }), override = {}, salesSt
 test('website runs the existing full MCP tool contract and serves its local guide without the gateway', async t => {
   const { rpc, tool, calls } = fixture(t);
   const listed = await rpc('tools/list');
-  const tools = listed.tools.map(({ name, inputSchema, outputSchema, annotations }) => ({ name, inputSchema, outputSchema, annotations })).sort((a,b) => a.name.localeCompare(b.name));
+  // A tool's _meta is part of the contract where it has one: OpenAI clients read file params from it.
+  const tools = listed.tools.map(({ name, inputSchema, outputSchema, annotations, _meta }) =>
+    ({ name, inputSchema, outputSchema, annotations, ...(_meta ? { _meta } : {}) })).sort((a,b) => a.name.localeCompare(b.name));
   assert.deepEqual({ schemaVersion: 1, tools }, contract);
   const result = await tool('daski_get_setup_guide');
   const guide = renderGuide('setup.md', templates, config);

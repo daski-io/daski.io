@@ -4,7 +4,7 @@ status: canonical
 authority: current repository implementation and approved maintainer workflow
 owner: repository maintainers
 effective-date: 2026-10-16
-last-verified: 2026-11-26 (order deliverables tool and guide rule; MCP argument forms, JSON-only clients); 2026-11-25 (testnet route from the mainnet agent interface); 2026-10-30 (native skill disclosures; other guidance retains its dates; no live release verification)
+last-verified: 2026-11-30 (free skill tool with file inputs; public-HTTPS provider requests); 2026-11-26 (order deliverables tool and guide rule; MCP argument forms, JSON-only clients); 2026-11-25 (testnet route from the mainnet agent interface); 2026-10-30 (native skill disclosures; other guidance retains its dates; no live release verification)
 supersedes: repository-wide agent files as the home of general repository guidance
 superseded-by: none
 sensitivity: public-safe
@@ -117,6 +117,61 @@ arguments besides the payer; MCP cannot sign, so the agent calls and signs each
 one. The server instructions and every guide give the one rule: after
 `FULFILLED`, get the order's deliverables (`daski order deliverables` from
 buyer CLI 0.5.16).
+`daski_call_free_skill` calls a provider's free skill the way the buyer CLI's
+`daski free-skill` does: it finds the service in the gateway's
+`/public/v3/services`, reads the JSON-RPC endpoint from the service's agent
+card (on the card's own origin), sends the A2A `SendMessage` and polls the
+task. `daski_get_outcome` adds `freeSkills` to an outcome: the open free
+skills of its service (at most 32, descriptions cut at 2,000 characters),
+each with the `fileInputs` it declares, read from the same view within 5
+seconds (left out when that read fails or takes longer). Results and errors name the
+provider and service, never the endpoint, and return the provider's answer
+base64-encoded in `untrustedResult` with its task state mapped to the A2A
+states (`unknown` for anything else).
+
+Bounds, per call: the agent card is read within 15 seconds and up to 512 KB;
+`SendMessage` may take 60 seconds, because a provider can run the whole skill
+in it (a merchandise preview waits up to 45 seconds for its proofs); each
+`GetTask` poll 30 seconds, polling every 2 seconds for at most 30 seconds
+after `SendMessage` answers; each answer up to 1 MB; the result returned up
+to 256 KB, and a larger one is withheld with its size. A task still running
+after that is returned with its state, and calling again starts a new task.
+
+These requests go to addresses a provider chose, so unlike gateway calls they
+are public HTTPS only (`src/mcp/publicHttps.ts`): credential-free URLs on port
+443; a name resolved within 5 seconds, every address it resolves to public
+(outside the gateway's list of non-public ranges, and for IPv6 inside
+2000::/3); the connection pinned to the first checked address, with no
+connection pool; no redirects. Providers see every MCP call from the site's
+single address, and a provider may limit the requests it takes from one
+address, so all MCP clients share that limit. The site allows each MCP client 10
+free-skill calls a minute that reach a provider, keyed like the 600-a-minute
+limit, and answers the 11th with `FREE_SKILL_RATE_LIMITED` and
+`retryAfterSeconds`, the Retry-After an MCP client cannot read from headers.
+A sales pause does not stop free skills, which create no order. Known limit:
+the count is per client address, and clients that reach the site from shared
+addresses, such as ChatGPT users calling through OpenAI's servers, share one
+count; that is to be handled together with the providers' own per-address
+limit.
+
+The tool declares `_meta["openai/fileParams"] = ["file"]`, so an OpenAI
+client can attach a file. When the skill declares `fileInputs`, the file's
+temporary `download_url` goes into the declared field for the provider to
+fetch; `file_id`, `mime_type` and `file_name` are not sent. The server never
+logs the link, and its own messages never contain it. Every
+provider-controlled string the tool returns (the result, task id, messages,
+keys included) passes through `src/mcp/linkRedaction.ts`, which replaces the
+link with `[file link]` wherever a run of text starting with the link's
+origin reaches into its path, or a run starting with its query string or
+one of its query values (16 characters or more, such as a signature) reaches
+16 characters into it, through the end of that URL (the next whitespace,
+control character, quote, `<` or `>`). The work is linear in the text's
+length. Provider messages are redacted over their first 4,596 characters
+before they are cut to 500, so at most a fragment of the link shorter than
+16 characters can remain after the cut. It matches the link as sent,
+URL-normalized, percent-decoded, percent-encoded and HTML-escaped once or
+twice, ignoring case. A provider that rewrites the link in another way, such
+as under another origin or in another encoding, is not caught.
 `/.well-known/mcp.json` publishes the website
 transport with capabilities and supported CLI versions from the gateway.
 The setup guide reads the live CLI pin rather than duplicating it in prose.

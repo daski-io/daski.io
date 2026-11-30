@@ -295,6 +295,35 @@ test(`the guides name buyer CLI ${DELIVERABLES_CLI}'s deliverables command, and 
   }
 });
 
+// The first buyer CLI with `daski free-skill --file`. 0.5.18 was published
+// to npm on 2026-11-27 without it.
+const FILE_FLAG_CLI = '0.5.19';
+const FILE_FLAG_SINCE = since(FILE_FLAG_CLI);
+
+test(`the guides call a free skill through MCP too, and send a declared file input as a link, an attached file or buyer CLI ${FILE_FLAG_CLI}'s --file`, async () => {
+  const buy = await document('/skills/buy.md').text();
+  const free = buy.slice(buy.indexOf('## Free skills'), buy.indexOf('## Advanced challenge and submission'));
+  assert.match(free, /Through MCP, `daski_get_outcome` lists the free skills of an outcome's service as `freeSkills`; call one with `daski_call_free_skill` with `providerAgentId`, `skillId`, `input` and, when needed, `serviceSlug` \(the outcome's `service\.slug`\); the answer is base64-encoded JSON in `untrustedResult`\./);
+  assert.match(free, /Its `freeSkills` entry then lists `fileInputs`: each input `field` that takes an HTTPS link to the file, with the `mediaTypes` and `maxBytes` it accepts\./);
+  assert.match(free, /Put an HTTPS link to the file in that field, or send the file itself:/);
+  assert.match(free, /- Through MCP: attach the file to `daski_call_free_skill` as `file` \(in ChatGPT, the image the user attached or one you made\), adding `fileField` when the skill declares more than one\./);
+  assert.match(free, /- With buyer CLI 0\.5\.19 or later: add `--file <field>=<path>`\./);
+  assert.match(free, /A skill that lists no `fileInputs` takes a link only\./);
+
+  const setup = await document('/skills/setup.md').text();
+  const discover = setup.slice(setup.indexOf('1. Discover the matching outcome'), setup.indexOf('2. Build the request'));
+  assert.match(discover, /or through MCP with `daski_call_free_skill`/);
+  assert.match(discover, /attach it to `daski_call_free_skill`, or add `--file <field>=<path>` with buyer CLI 0\.5\.19 or later/);
+
+  // Any section of any guide that names the flag names its version too.
+  for (const file of GUIDE_FILES) {
+    const content = await document(`/skills/${file}`).text();
+    for (const part of content.split(/^(?=#{1,3} )/m)) {
+      if (/--file\b/.test(part)) assert.match(part, FILE_FLAG_SINCE, `${file}: ${part.split('\n')[0]}`);
+    }
+  }
+});
+
 test('with nobody to do the Circle sign-in, the testnet guide asks for a local key and the mainnet guide stops', () => {
   const testnet = renderGuide('setup.md', templates, resolveNetworkConfig({ DASKI_NETWORK: 'testnet' })).content;
   const mainnet = renderGuide('setup.md', templates,

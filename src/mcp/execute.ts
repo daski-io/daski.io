@@ -1,6 +1,7 @@
 import type { GuideFile } from '../lib/agentGuides.ts';
 import { GatewayClient, GatewayError } from './gateway.ts';
 import { mcpError, mcpJson, type McpToolResult } from './result.ts';
+import { callFreeSkill, withFreeSkills, type FreeSkillAccess } from './freeSkill.ts';
 
 export type ReadGuide = (file: GuideFile) => { content: string; sha256: string; url: string };
 const part = (value: unknown) => encodeURIComponent(String(value));
@@ -114,8 +115,10 @@ function supportResult(value: Record<string, unknown>) {
 }
 
 export async function executeTool(name: string, args: Record<string, unknown>, meta: Record<string, unknown> | undefined,
-  gateway: GatewayClient, readGuide: ReadGuide): Promise<McpToolResult> {
+  gateway: GatewayClient, readGuide: ReadGuide, freeSkills?: FreeSkillAccess): Promise<McpToolResult> {
   try {
+    // Free skills create no order, so a sales pause does not stop them.
+    if (name === 'daski_call_free_skill' && freeSkills) return await callFreeSkill(args, gateway, freeSkills);
     if (name === 'daski_get_setup_guide') {
       const topic = String(args.topic ?? 'setup');
       const guide = readGuide(`${topic}.md` as GuideFile);
@@ -145,7 +148,10 @@ export async function executeTool(name: string, args: Record<string, unknown>, m
     }
     if (name === 'daski_get_outcome_requirements') return mcpJson((await gateway.call(`${outcome}/requirements`, { request: args.request })).body);
     if (name === 'daski_list_outcomes') return mcpJson((await gateway.call('/public/v2/outcomes/search', args)).body);
-    if (name === 'daski_get_outcome') return mcpJson((await gateway.call(`/public/v2/outcomes/${part(args.providerAgentId)}/${part(args.outcomeId)}`)).body);
+    if (name === 'daski_get_outcome') {
+      const { body } = await gateway.call(`/public/v2/outcomes/${part(args.providerAgentId)}/${part(args.outcomeId)}`);
+      return mcpJson(await withFreeSkills(body, gateway, freeSkills?.servicesTimeoutMs));
+    }
 
     const action = actions[name];
     if (action) {

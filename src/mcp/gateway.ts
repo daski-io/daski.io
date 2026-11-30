@@ -79,12 +79,13 @@ export class GatewayClient {
     }
   }
 
-  async call(path: string, body?: Record<string, unknown>, options: { headers?: HeadersInit; payment?: boolean; allow402?: boolean } = {}): Promise<GatewayReply> {
+  /** `timeoutMs` shortens the default two-minute wait, for a read whose answer is optional. */
+  async call(path: string, body?: Record<string, unknown>, options: { headers?: HeadersInit; payment?: boolean; allow402?: boolean; timeoutMs?: number } = {}): Promise<GatewayReply> {
     await this.ensureNetwork();
     return this.raw(path, body, options);
   }
 
-  private async raw(path: string, body?: Record<string, unknown>, options: { headers?: HeadersInit; payment?: boolean; allow402?: boolean } = {}): Promise<GatewayReply> {
+  private async raw(path: string, body?: Record<string, unknown>, options: { headers?: HeadersInit; payment?: boolean; allow402?: boolean; timeoutMs?: number } = {}): Promise<GatewayReply> {
     if (!this.config.gatewayUrl) throw new GatewayError({ code: 'GATEWAY_UNAVAILABLE', message: 'This network is not available yet.', retryable: false });
     const headers = new Headers(options.headers);
     headers.set('accept', 'application/json');
@@ -92,7 +93,7 @@ export class GatewayClient {
     // Only the server-derived address is forwarded, never caller-supplied proxy headers.
     // On Railway's private network TRUST_PROXY=1 resolves this single hop.
     if (this.config.gatewayInternalUrl && this.clientAddress) headers.set('x-forwarded-for', this.clientAddress);
-    const timeout = AbortSignal.timeout(120_000);
+    const timeout = AbortSignal.timeout(options.timeoutMs ?? 120_000);
     const signal = this.signal ? AbortSignal.any([this.signal, timeout]) : timeout;
     try {
       // No retries or public-origin fallback: a failed POST may already have executed.
