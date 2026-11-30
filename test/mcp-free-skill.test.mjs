@@ -691,7 +691,7 @@ test('redaction is linear: a megabyte full of echoes finishes quickly and replac
   }
 });
 
-test('provider text is redacted before it is cut, so the cut never leaves part of the link', async t => {
+test('provider text is redacted before it is cut, so at most a fragment of the link shorter than 16 characters can remain', async t => {
   let message;
   const { call } = fixture(t, { provider: ({ body }) => reply({ jsonrpc: '2.0', id: body.id, result: { id: 'task-6',
     status: { state: 'TASK_STATE_COMPLETED', message: { parts: [{ text: message }] } } } }) });

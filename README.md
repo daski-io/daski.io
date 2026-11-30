@@ -167,7 +167,8 @@ one of its query values (16 characters or more, such as a signature) reaches
 16 characters into it, through the end of that URL (the next whitespace,
 control character, quote, `<` or `>`). The work is linear in the text's
 length. Provider messages are redacted over their first 4,596 characters
-before they are cut to 500, so a cut cannot leave part of the link. It matches the link as sent,
+before they are cut to 500, so at most a fragment of the link shorter than
+16 characters can remain after the cut. It matches the link as sent,
 URL-normalized, percent-decoded, percent-encoded and HTML-escaped once or
 twice, ignoring case. A provider that rewrites the link in another way, such
 as under another origin or in another encoding, is not caught.

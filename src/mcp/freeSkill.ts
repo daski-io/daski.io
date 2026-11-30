@@ -53,8 +53,11 @@ const MAX_PROVIDER_TEXT = 500;
  * How much provider text is redacted before it is cut to MAX_PROVIDER_TEXT:
  * more than the cut plus the longest anchor (an origin is at most a few
  * hundred characters, percent-encoded), so an echo of the link that starts
- * before the cut is matched whole and the cut leaves at most part of
- * "[file link]".
+ * before the cut is matched whole. What remains after the cut is at most
+ * part of "[file link]", or a fragment of the link shorter than 16
+ * characters, which no anchor matches (a provider can pad an echo with
+ * characters the cleaning strips, so that only such a fragment of a query
+ * value is left before the cut).
  */
 const REDACTED_TEXT = MAX_PROVIDER_TEXT + 4_096;
 /** The gateway read that adds free skills to an outcome is optional: it gives up after this long. */
@@ -239,7 +242,8 @@ function fileField(skill: FreeSkill, input: Record<string, unknown>, file: Attac
 /**
  * Provider-written text, as one bounded line without control characters.
  * Only its start is read, and redacted before the cut: an echo of the link
- * that starts before the cut is replaced whole.
+ * that starts before the cut is replaced whole, and at most a fragment of
+ * the link shorter than 16 characters can remain.
  */
 function providerText(value: string, redact: <T>(value: T) => T): string {
   const line = redact(value.slice(0, REDACTED_TEXT)).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ').trim();
