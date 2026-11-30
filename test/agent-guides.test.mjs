@@ -303,7 +303,7 @@ const FILE_FLAG_SINCE = since(FILE_FLAG_CLI);
 test(`the guides call a free skill through MCP too, and send a declared file input as a link, an attached file or buyer CLI ${FILE_FLAG_CLI}'s --file`, async () => {
   const buy = await document('/skills/buy.md').text();
   const free = buy.slice(buy.indexOf('## Free skills'), buy.indexOf('## Advanced challenge and submission'));
-  assert.match(free, /Through MCP, call `daski_call_free_skill` with `providerAgentId`, `skillId`, `input` and, when needed, `serviceSlug`; the answer is base64-encoded JSON in `untrustedResult`\./);
+  assert.match(free, /Through MCP, `daski_get_outcome` lists the free skills of an outcome's service as `freeSkills`; call one with `daski_call_free_skill` with `providerAgentId`, `skillId`, `input` and, when needed, `serviceSlug` \(the outcome's `service\.slug`\); the answer is base64-encoded JSON in `untrustedResult`\./);
   assert.match(free, /Its `freeSkills` entry then lists `fileInputs`: each input `field` that takes an HTTPS link to the file, with the `mediaTypes` and `maxBytes` it accepts\./);
   assert.match(free, /Put an HTTPS link to the file in that field, or send the file itself:/);
   assert.match(free, /- Through MCP: attach the file to `daski_call_free_skill` as `file` \(in ChatGPT, the image the user attached or one you made\), adding `fileField` when the skill declares more than one\./);
