@@ -177,13 +177,16 @@ export function createPublicHttps({ resolve = resolveAll, send = pinnedSend, res
   };
 }
 
-/** The promise's value, or a rejection once `ms` pass or the signal aborts. */
+/**
+ * The promise's value, or a rejection once `ms` pass or the signal aborts.
+ * The timer keeps the process alive until then, unlike AbortSignal.timeout's.
+ */
 function withDeadline<T>(work: Promise<T>, ms: number, signal: AbortSignal): Promise<T> {
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(ms)]);
   return new Promise<T>((resolve, reject) => {
-    const stop = () => reject(new Error('the lookup took too long'));
-    if (deadline.aborted) { stop(); return; }
-    deadline.addEventListener('abort', stop, { once: true });
-    work.then(resolve, reject).finally(() => deadline.removeEventListener('abort', stop));
+    const stop = () => { clearTimeout(timer); signal.removeEventListener('abort', stop); reject(new Error('the lookup did not finish in time')); };
+    const timer = setTimeout(stop, ms);
+    if (signal.aborted) { stop(); return; }
+    signal.addEventListener('abort', stop, { once: true });
+    work.then(resolve, reject).finally(() => { clearTimeout(timer); signal.removeEventListener('abort', stop); });
   });
 }
