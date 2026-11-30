@@ -150,7 +150,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, m
     if (name === 'daski_list_outcomes') return mcpJson((await gateway.call('/public/v2/outcomes/search', args)).body);
     if (name === 'daski_get_outcome') {
       const { body } = await gateway.call(`/public/v2/outcomes/${part(args.providerAgentId)}/${part(args.outcomeId)}`);
-      return mcpJson(await withFreeSkills(body, gateway));
+      return mcpJson(await withFreeSkills(body, gateway, freeSkills?.servicesTimeoutMs));
     }
 
     const action = actions[name];

@@ -122,8 +122,9 @@ buyer CLI 0.5.16).
 `/public/v3/services`, reads the JSON-RPC endpoint from the service's agent
 card (on the card's own origin), sends the A2A `SendMessage` and polls the
 task. `daski_get_outcome` adds `freeSkills` to an outcome: the open free
-skills of its service, each with the `fileInputs` it declares, read from the
-same view (left out when that read fails). Results and errors name the
+skills of its service (at most 32, descriptions cut at 2,000 characters),
+each with the `fileInputs` it declares, read from the same view within 5
+seconds (left out when that read fails or takes longer). Results and errors name the
 provider and service, never the endpoint, and return the provider's answer
 base64-encoded in `untrustedResult` with its task state mapped to the A2A
 states (`unknown` for anything else).
@@ -147,7 +148,11 @@ address, so all MCP clients share that limit. The site allows each MCP client 10
 free-skill calls a minute that reach a provider, keyed like the 600-a-minute
 limit, and answers the 11th with `FREE_SKILL_RATE_LIMITED` and
 `retryAfterSeconds`, the Retry-After an MCP client cannot read from headers.
-A sales pause does not stop free skills, which create no order.
+A sales pause does not stop free skills, which create no order. Known limit:
+the count is per client address, and clients that reach the site from shared
+addresses, such as ChatGPT users calling through OpenAI's servers, share one
+count; that is to be handled together with the providers' own per-address
+limit.
 
 The tool declares `_meta["openai/fileParams"] = ["file"]`, so an OpenAI
 client can attach a file. When the skill declares `fileInputs`, the file's
@@ -157,9 +162,12 @@ logs the link, and its own messages never contain it. Every
 provider-controlled string the tool returns (the result, task id, messages,
 keys included) passes through `src/mcp/linkRedaction.ts`, which replaces the
 link with `[file link]` wherever a run of text starting with the link's
-origin reaches into its path, or a run starting with its query string (16
-characters or more) reaches 16 characters into it, through the end of that
-URL (the next whitespace, quote, `<` or `>`). It matches the link as sent,
+origin reaches into its path, or a run starting with its query string or
+one of its query values (16 characters or more, such as a signature) reaches
+16 characters into it, through the end of that URL (the next whitespace,
+control character, quote, `<` or `>`). The work is linear in the text's
+length. Provider messages are redacted over their first 4,596 characters
+before they are cut to 500, so a cut cannot leave part of the link. It matches the link as sent,
 URL-normalized, percent-decoded, percent-encoded and HTML-escaped once or
 twice, ignoring case. A provider that rewrites the link in another way, such
 as under another origin or in another encoding, is not caught.

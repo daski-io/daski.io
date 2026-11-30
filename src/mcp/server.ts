@@ -76,7 +76,8 @@ export function createWebsiteMcp(config: NetworkConfig, readGuide: ReadGuide, re
       ].join('\n'),
     });
     const client = clients.getStore() ?? 'unknown';
-    const freeSkills = { https: providerHttps, signal, pollMs: providers.pollMs, waitMs: providers.waitMs, admit: () => admitFreeSkill(client) };
+    const freeSkills = { https: providerHttps, signal, pollMs: providers.pollMs, waitMs: providers.waitMs,
+      servicesTimeoutMs: providers.servicesTimeoutMs, admit: () => admitFreeSkill(client) };
     registerDaskiTools(server, (name, args, meta) => executeTool(name, args, meta, gateway, readGuide, freeSkills));
     return server;
   };

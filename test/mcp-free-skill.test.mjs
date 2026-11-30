@@ -53,7 +53,8 @@ const reply = (body, status = 200, headers = {}) => ({ status, headers: new Head
  * real public-HTTPS checks: names resolve through `addresses`, and only a
  * request that passed the checks reaches `provider`.
  */
-function fixture(t, { services = [serviceView()], provider, addresses = { 'provider.example': ['93.184.216.34'] }, servicesStatus = 200 } = {}) {
+function fixture(t, { services = [serviceView()], provider, addresses = { 'provider.example': ['93.184.216.34'] }, servicesStatus = 200,
+  servicesHang = false } = {}) {
   const gatewayCalls = [];
   const providerCalls = [];
   const resolved = [];
@@ -62,6 +63,11 @@ function fixture(t, { services = [serviceView()], provider, addresses = { 'provi
     if (path === '/public/v1/status') return json({ salesOpen: false, reason: 'maintenance' }, 200, { 'cache-control': 'max-age=15' });
     gatewayCalls.push({ path, init });
     if (path === '/.well-known/mcp.json') return json({ confirmationSigning: { chainId: 84532 } });
+    // A read that never answers: it ends only when the caller aborts it (the timer keeps the test process alive meanwhile).
+    if (path.startsWith('/public/v3/services') && servicesHang) return new Promise((_, reject) => {
+      const timer = setTimeout(() => reject(new Error('fixture gave up')), 10_000);
+      init.signal.addEventListener('abort', () => { clearTimeout(timer); reject(init.signal.reason); }, { once: true });
+    });
     if (path.startsWith('/public/v3/services')) return servicesStatus === 200 ? json({ services })
       : json({ error: { code: 'INTERNAL_ERROR', message: 'Unavailable' } }, servicesStatus);
     if (path === '/public/v2/outcomes/42/order-merchandise') return json({ providerAgentId: '42', serviceId: '0x' + 'AB'.repeat(32),
@@ -84,7 +90,7 @@ function fixture(t, { services = [serviceView()], provider, addresses = { 'provi
         artifacts: [{ name: 'preview', parts: [{ kind: 'data', data: { ok: true } }] }] } });
     },
   });
-  const server = createWebsiteMcp(config, file => renderGuide(file, templates, config), fetcher, { https, pollMs: 1, waitMs: 200 });
+  const server = createWebsiteMcp(config, file => renderGuide(file, templates, config), fetcher, { https, pollMs: 1, waitMs: 200, servicesTimeoutMs: 100 });
   t.after(() => server.close());
   async function rpc(method, params = {}, client = '192.0.2.4') {
     const response = await server.fetch(new Request('https://website.example/mcp', { method: 'POST',
@@ -567,13 +573,28 @@ test('daski_get_outcome lists the free skills of the outcome service with their 
 });
 
 test('daski_get_outcome without a readable service view returns the outcome without freeSkills', async t => {
-  for (const options of [{ servicesStatus: 503 }, { services: [serviceView({ serviceId: '0x' + 'cd'.repeat(32) })] }]) {
+  for (const options of [{ servicesStatus: 503 }, { services: [serviceView({ serviceId: '0x' + 'cd'.repeat(32) })] }, { servicesHang: true }]) {
     const { rpc } = fixture(t, options);
+    const started = performance.now();
     const { value } = await rpc('tools/call', { name: 'daski_get_outcome', arguments: { providerAgentId: '42', outcomeId: 'order-merchandise' } });
     assert.notEqual(value.result.isError, true);
     assert.equal(value.result.structuredContent.outcomeId, 'order-merchandise');
     assert.equal('freeSkills' in value.result.structuredContent, false);
+    // A read that does not answer is given up after the timeout (100 ms here, 5 seconds in service).
+    assert.ok(performance.now() - started < 2_000, JSON.stringify(options));
   }
+});
+
+test('daski_get_outcome lists at most 32 free skills, each description cut at 2,000 characters', async t => {
+  const many = Array.from({ length: 40 }, (_, index) => ({ skillId: `skill-${index}`, name: `Skill ${index}`,
+    description: index === 0 ? 'd'.repeat(5_000) : 'Short.', documentationUrl: index === 1 ? `https://provider.example/${'p'.repeat(2_100)}` : null }));
+  const { rpc } = fixture(t, { services: [serviceView({ freeSkills: many })] });
+  const { value } = await rpc('tools/call', { name: 'daski_get_outcome', arguments: { providerAgentId: '42', outcomeId: 'order-merchandise' } });
+  const listed = value.result.structuredContent.freeSkills;
+  assert.equal(listed.length, 32);
+  assert.equal(listed[0].description, `${'d'.repeat(2_000)}…`);
+  assert.equal(listed[1].documentationUrl, null);
+  assert.equal(listed[2].description, 'Short.');
 });
 
 test('the real pinned sender connects to the checked address, checks the certificate for the URL host and follows no redirect', async t => {
@@ -631,4 +652,65 @@ test('the real pinned sender connects to the checked address, checks the certifi
   await assert.rejects(send(new URL(`https://other.test:${port}/a2a`), request(), pinned), /altnames|ERR_TLS_CERT_ALTNAME_INVALID/);
   await assert.rejects(pinnedSend(new URL(`https://provider.test:${port}/a2a`), request(), pinned), /self[- ]signed|certificate/i);
   assert.equal(seen.length, count);
+});
+
+test('a query value of 16 characters or more, such as the signature, is replaced when echoed on its own', () => {
+  const redact = linkRedactor(DOWNLOAD_URL);
+  const signature = 's3cr3tSignatureValue0123456789abcdef';
+  for (const echo of [signature, `sig=${signature}`, `signature: ${signature.toUpperCase()}.`, `"${signature.slice(0, 20)}"`, encodeURIComponent('2026-12-01T00:00:00Z')]) {
+    const out = redact(echo);
+    assert.match(out, /\[file link\]/, echo);
+    assert.equal(out.toLowerCase().includes('s3cr3tsig'), false, out);
+  }
+  // A value shorter than 16 characters is no anchor: other text is left alone.
+  assert.equal(linkRedactor('https://files.example/a/b?x=short&y=tiny')('short tiny'), 'short tiny');
+});
+
+test('redaction is linear: a megabyte full of echoes finishes quickly and replaces each one', () => {
+  const redact = linkRedactor(DOWNLOAD_URL);
+  const origin = 'https://files.oaiusercontent.example/f';
+  const cases = {
+    originAnchors: `${origin} `.repeat(Math.ceil(1_048_576 / (origin.length + 1))),
+    queryAnchors: '?se=2026-12-01T0 '.repeat(Math.ceil(1_048_576 / 17)),
+    valueAnchors: 's3cr3tSignatureV '.repeat(Math.ceil(1_048_576 / 17)),
+    oneToken: `${origin}`.repeat(Math.ceil(1_048_576 / origin.length)),
+    links: `${DOWNLOAD_URL} `.repeat(Math.ceil(1_048_576 / (DOWNLOAD_URL.length + 1))),
+    mixed: `a ${origin}x ?se=2026-12-01T0y "s3cr3tSignatureValue" <b>`.repeat(Math.ceil(1_048_576 / 80)),
+    nothing: 'https://cdn.example/a?b=c '.repeat(Math.ceil(1_048_576 / 26)),
+  };
+  for (const [name, text] of Object.entries(cases)) {
+    const started = performance.now();
+    const out = redact(text);
+    const took = performance.now() - started;
+    assert.ok(took < 200, `${name}: ${took.toFixed(0)} ms`);
+    assert.deepEqual(leaks(out), [], name);
+    assert.equal(/s3cr3tsig|\?se=2026-12-01t0|files\.oaiusercontent\.example\/f/i.test(out), false, name);
+    if (name === 'nothing') assert.equal(out, text);
+    if (name === 'oneToken') assert.equal(out, '[file link]');
+    if (name === 'originAnchors') assert.equal(out.split('[file link]').length - 1, Math.ceil(1_048_576 / (origin.length + 1)));
+  }
+});
+
+test('provider text is redacted before it is cut, so the cut never leaves part of the link', async t => {
+  let message;
+  const { call } = fixture(t, { provider: ({ body }) => reply({ jsonrpc: '2.0', id: body.id, result: { id: 'task-6',
+    status: { state: 'TASK_STATE_COMPLETED', message: { parts: [{ text: message }] } } } }) });
+  const signatureAt = DOWNLOAD_URL.indexOf('s3cr3t');
+  // Cuts at 500 characters that land in the origin, the path, the query and the signature.
+  for (const cutInto of [5, 30, 40, 60, signatureAt + 3, signatureAt + 15, DOWNLOAD_URL.length - 1]) {
+    message = `${'w'.repeat(500 - cutInto)}${DOWNLOAD_URL} and more`;
+    const { result, raw } = await call({ providerAgentId: '42', skillId: 'preview-merchandise', file: attached });
+    const text = result.structuredContent.providerMessage;
+    assert.ok(text?.length <= 501, `${cutInto}: ${raw.slice(0, 600)}`);
+    assert.deepEqual(leaks(raw), [], String(cutInto));
+    assert.equal(/s3cr3t|sig=|se=2026|file-AbC123/i.test(text), false, `${cutInto}: ${text.slice(450)}`);
+  }
+  // Status text near the 1 MB answer limit is read only up to what is shown.
+  message = `${DOWNLOAD_URL} `.repeat(7_500);
+  const started = performance.now();
+  const { result, raw } = await call({ providerAgentId: '42', skillId: 'preview-merchandise', file: attached });
+  assert.ok(performance.now() - started < 1_000);
+  assert.ok(raw.length < 4_000, raw.slice(0, 300));
+  assert.ok(result.structuredContent.providerMessage.length <= 501);
+  assert.deepEqual(leaks(raw), []);
 });
