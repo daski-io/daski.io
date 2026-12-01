@@ -67,6 +67,9 @@ test('setup uses live gateway version authority and preserves the purchase and w
   // The gateway's provider refusals point their docs link at this errors table.
   assert.match(buy, /\| PROVIDER_LIFECYCLE_UNAVAILABLE \| The action may already have taken effect\. Wait for Retry-After \(10 seconds\), then retry at most three times with the identical request, keeping any requestId\. A signed action needs a fresh order-action authorization each time, because a spent one is never restored; a read capability is reused\. Then read the order status\. \|/);
   assert.match(await document('/skills/wallets.md').text(), /\| Circle agent wallet \| contract \|/);
+  // Coinbase's typed-data signer is Wallet MCP in approval mode; its agent-wallet mode and the retired awal stack cannot buy.
+  assert.match(await document('/skills/wallets.md').text(), /\| Base Account via Coinbase Wallet MCP, approval mode \| contract \|/);
+  assert.match(await document('/skills/wallets.md').text(), /Its agent-wallet mode, which spends from a budget without approval links, does not sign arbitrary typed data/);
   assert.match(await document('/skills/orders.md').text(), /daski order confirm <handle> --tx <hash>/);
   assert.match(await document('/skills/orders.md').text(), /resubmit the complete corrected request as order input/);
   assert.match(await document('/skills/orders.md').text(), /`withheld` values \(an SSN, dates of birth\) are never shown back/);
