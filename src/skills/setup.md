@@ -2,6 +2,25 @@
 
 Daski lets agents discover and buy real-world services. Use the configured signer; key material stays in its protected store. Load this guide and [buy.md]({{SITE_URL}}/skills/buy.md) in full through `daski_get_setup_guide` or a raw fetch before the first purchase.
 
+## Check this environment first
+
+Before installing anything, asking for an email or code, or requesting a quote, check that this host can buy: it needs a tool that runs shell commands, and those commands need internet access. Having this guide or Daski's MCP tools does not show either. Run:
+
+```bash
+curl -sS -m 15 -o /dev/null -w '%{http_code}\n' {{GATEWAY_URL}}/.well-known/mcp.json
+curl -sS -m 15 -o /dev/null -w '%{http_code}\n' https://agents.circle.com/skills/setup.md
+```
+
+On Windows use `curl.exe` and `-o NUL`; without curl, use any HTTP client. Any HTTP status, even an error, means the host is online; `000` or a connection error means it is not. If your host can ask the user to allow network access for a command, ask once and run the check again. Trust the result, not settings or variables that say the network is on or off.
+
+If a proxy is set and `daski` or `circle` later fails with `fetch failed` while curl works, run that command again as `NODE_USE_ENV_PROXY=1 <command>` (Node 22.21 or later, or 24 or later). If it still fails, report the error.
+
+If you cannot run commands, or they have no internet access, stop setup: install nothing, do not ask for an email or code, and do not request a quote. The exception is a user who asked to pay with a wallet they use through MCP tools here, as [wallets.md]({{SITE_URL}}/skills/wallets.md) describes. Otherwise tell the user once:
+
+> I can't buy on Daski from here. Daski payments use USDC, and setting up the wallet and paying need an agent that can run commands with internet access, which this environment can't. Nothing has been charged. Try an AI agent that runs on your own computer, as a desktop app or on the command line.
+
+Then keep helping with what needs no wallet: finding the service, its requirements and price previews. When the request is complete, give the user one message to paste into that agent.
+
 ## Marketplace and network
 
 This guide is for {{CHAIN_NAME}} (chain ID {{CHAIN_ID}}). The public gateway is `{{GATEWAY_URL}}`; the website hosts these instructions and the MCP server at `{{SITE_URL}}/mcp`.

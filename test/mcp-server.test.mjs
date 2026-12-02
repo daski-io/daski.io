@@ -601,6 +601,11 @@ test('only the mainnet server routes an agent asked for the testnet', async t =>
   assert.ok(instructions.split('\n').includes(
     "This server is for Base mainnet. If the user asked for Daski's testnet (Base Sepolia, chain ID 84532, test USDC only), use the testnet MCP server at https://sandbox.daski.io/mcp and its setup guide https://sandbox.daski.io/skills/setup.md instead."));
   assert.doesNotMatch((await fixture(t).rpc('initialize', init)).instructions, /testnet|sandbox|Sepolia/i);
+  // Both networks send the agent to the environment check before any setup step.
+  for (const server of [fixture(t, undefined, mainnet), fixture(t)]) {
+    assert.ok((await server.rpc('initialize', init)).instructions.split('\n').includes(
+      'Buying needs a host that runs shell commands with internet access. Before installing anything, asking for an email or code, or requesting a quote, run the environment check at the top of the setup guide. If this host cannot buy, tell the user once and keep helping with the catalog, requirements and free skills, which need no wallet.'));
+  }
 
   assert.deepEqual(testnetManifest(mainnet), {
     description: 'Daski testnet (sandbox): a separate marketplace that settles in test USDC only. Use it when the user asks for the testnet.',

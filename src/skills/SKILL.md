@@ -5,7 +5,7 @@ description: Discover and buy real-world service outcomes through Daski, and tra
 
 # Daski
 
-Load [setup.md]({{SITE_URL}}/skills/setup.md) and [buy.md]({{SITE_URL}}/skills/buy.md) in full through `daski_get_setup_guide` or a raw fetch before the first purchase. Setup covers the pinned CLI, the default Circle agent wallet and the other signers, and the purchase sequence.
+Load [setup.md]({{SITE_URL}}/skills/setup.md) and [buy.md]({{SITE_URL}}/skills/buy.md) in full through `daski_get_setup_guide` or a raw fetch before the first purchase. Setup covers the pinned CLI, the default Circle agent wallet and the other signers, and the purchase sequence. Buying needs a host that runs shell commands with internet access: start with setup's environment check, which also says what to tell the user when this host cannot buy.
 
 {{#MAINNET}}
 These guides are for {{CHAIN_NAME}} mainnet. If the user asked to use Daski's testnet (sandbox: {{TESTNET_CHAIN_NAME}}, chain ID {{TESTNET_CHAIN_ID}}, test USDC only), use its guides at {{TESTNET_SITE_URL}}/skills/SKILL.md and {{TESTNET_SITE_URL}}/skills/setup.md and its MCP server `{{TESTNET_SITE_URL}}/mcp` instead.
