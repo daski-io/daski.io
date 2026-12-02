@@ -2,6 +2,23 @@
 
 Daski lets agents discover and buy real-world services. Use the configured signer; key material stays in its protected store. Load this guide and [buy.md]({{SITE_URL}}/skills/buy.md) in full through `daski_get_setup_guide` or a raw fetch before the first purchase.
 
+## Check this environment first
+
+Before installing anything, asking for an email or code, or requesting a quote, check that this host can buy: it needs a tool that runs shell commands, and those commands need internet access. Having this guide or Daski's MCP tools does not show either. Both commands should print `200`:
+
+```bash
+curl -sS -m 15 -o /dev/null -w '%{http_code}\n' {{GATEWAY_URL}}/.well-known/mcp.json
+curl -sS -m 15 -o /dev/null -w '%{http_code}\n' https://agents.circle.com/skills/setup.md
+```
+
+Trust these results, not settings or variables that say the network is on or off. If a proxy is set and `daski` or `circle` later fails with `fetch failed` while curl works, run `export NODE_USE_ENV_PROXY=1` (Node 22.21 or later, or 24 or later) and try once more.
+
+If you cannot run commands, or they cannot reach these addresses, stop setup: install nothing, do not ask for an email or code, and do not request a quote. Tell the user once:
+
+> I can't buy on Daski from here. Daski payments use USDC, and setting up the wallet and paying need an agent that can run commands with internet access, which this environment can't. Nothing has been charged. Try an AI agent that runs on your own computer, as a desktop app or on the command line.
+
+Then keep helping with what needs no wallet: finding the service, its requirements and price previews. When the request is complete, give the user one message to paste into that agent.
+
 ## Marketplace and network
 
 This guide is for {{CHAIN_NAME}} (chain ID {{CHAIN_ID}}). The public gateway is `{{GATEWAY_URL}}`; the website hosts these instructions and the MCP server at `{{SITE_URL}}/mcp`.

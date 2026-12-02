@@ -339,6 +339,23 @@ test('with nobody to do the Circle sign-in, the testnet guide asks for a local k
   assert.doesNotMatch(mainnet, /ask whether to use a local key/);
 });
 
+test('setup first checks that this host can buy, and says what to tell the user when it cannot', async () => {
+  for (const instance of [config, resolveNetworkConfig({ DASKI_NETWORK: 'mainnet', GATEWAY_URL: 'https://gateway.daski.io' })]) {
+    const setup = renderGuide('setup.md', templates, instance).content;
+    const check = setup.indexOf('## Check this environment first');
+    assert.ok(check > 0 && check < setup.indexOf('## Marketplace and network'), 'the check is the first section');
+    const section = setup.slice(check, setup.indexOf('## Marketplace and network'));
+    assert.ok(section.includes(`${instance.gatewayUrl}/.well-known/mcp.json`));
+    assert.match(section, /Before installing anything, asking for an email or code, or requesting a quote/);
+    assert.match(section, /`export NODE_USE_ENV_PROXY=1` \(Node 22\.21 or later, or 24 or later\)/);
+    assert.match(section, /stop setup: install nothing, do not ask for an email or code, and do not request a quote/);
+    assert.match(section, /> I can't buy on Daski from here\. Daski payments use USDC, and setting up the wallet and paying need an agent that can run commands with internet access, which this environment can't\. Nothing has been charged\. Try an AI agent that runs on your own computer, as a desktop app or on the command line\./);
+    // The check describes capabilities, never a particular agent product.
+    assert.doesNotMatch(section, /ChatGPT|Claude|Codex|Gemini|CODEX_/);
+  }
+  assert.match(await document('/skills/SKILL.md').text(), /Buying needs a host that runs shell commands with internet access: start with setup's environment check/);
+});
+
 test('the chain check reads mcp.json, and intake names the CLI requirements command and provider values', () => {
   const setup = renderGuide('setup.md', templates, config).content;
   assert.match(setup, /verify its `confirmationSigning.chainId` is 84532 before configuring a purchase; `daski doctor --json` checks the same/);

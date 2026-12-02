@@ -4,7 +4,7 @@ status: canonical
 authority: current repository implementation and approved maintainer workflow
 owner: repository maintainers
 effective-date: 2026-10-16
-last-verified: 2026-11-30 (free skill tool with file inputs; public-HTTPS provider requests); 2026-11-26 (order deliverables tool and guide rule; MCP argument forms, JSON-only clients); 2026-11-25 (testnet route from the mainnet agent interface); 2026-10-30 (native skill disclosures; other guidance retains its dates; no live release verification)
+last-verified: 2026-12-02 (setup environment check; other guidance retains its dates)
 supersedes: repository-wide agent files as the home of general repository guidance
 superseded-by: none
 sensitivity: public-safe
@@ -34,6 +34,10 @@ The website owns the MCP server at `/mcp`, the buyer guides under `/skills/`,
 with this instance's public `GATEWAY_URL`, `SITE_URL`, and network. The copied
 agent prompt points at the website's `/skills/setup.md`; each service page
 shows it above "provided by", naming that service.
+`setup.md` starts with an environment check: the agent confirms it can run
+shell commands with internet access before any setup step, and otherwise
+tells the user, in a fixed message, to use an agent on their own computer.
+The MCP server instructions point to the same check.
 
 Successful setup-prompt button copies can be counted in the site's HTTP logs.
 Filter the website service by method `POST`, status `204`, and paths starting
