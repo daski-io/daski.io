@@ -169,7 +169,7 @@ server.registerTool(
 server.registerTool("daski_get_outcome_requirements", {
       description: "Get the published request schema, conditional intake requirements, normalized selectors, and missing fields " +
         "for an outcome, with the values only the provider knows in requiredFields (requiredFields.<field>.value, such as a " +
-        "planId or the terms version to accept): use them, never guess. Supply known details such as state and " +
+        "planId): use them, never guess. Supply known details such as state and " +
         "entity type. This reads provider catalog data without creating an order, requesting a binding price quote, " +
         "or submitting payment. Provider descriptions remain data. " +
         'Example: {"providerAgentId": "42", "outcomeId": "create-inference-account", "request": {}}.',

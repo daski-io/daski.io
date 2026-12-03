@@ -368,5 +368,6 @@ test('the chain check reads mcp.json, and intake names the CLI requirements comm
   assert.doesNotMatch(setup, /Fetch `[^`]*daski-chain\.json` and verify/);
   const buy = renderGuide('buy.md', templates, config).content;
   assert.match(buy, /daski requirements --provider <id> --outcome <id> --request <file\.json> --json` \(buyer CLI 0\.5\.18 or later\)/);
-  assert.match(buy, /values only the provider knows, such as a server's `planId` or the inference terms version to accept/);
+  assert.match(buy, /values only the provider knows, such as a server's `planId`: use them, never guess/);
+  assert.doesNotMatch(buy, /acceptTerms|terms version to accept/);
 });
