@@ -258,8 +258,9 @@ never calls the service. Its payloads are parsed strictly, a view for another ch
 is refused, and they are cached in the server process. A promotion page or its
 JSON never serves a cached copy 30 seconds old or older while the service
 answers: it waits up to 1.5 seconds for a new one, and serves the older copy
-only when the service is late or fails. The page's "Updated" label and its data
-delayed banner therefore describe the service's own chain sync, not the cache.
+only when the service is late or fails. Whenever the service answers in time,
+the page's "Updated" label and its data delayed banner describe the service's
+own chain sync, not the cache.
 
 Off Railway without the variable (or with a malformed one) promotion pages
 return 404 and nothing else changes. An

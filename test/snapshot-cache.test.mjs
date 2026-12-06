@@ -121,9 +121,13 @@ test('a reader with a wait gets the old copy when the refresh fails, unless the 
 
   clock.time += 60 * 60_000;
   const failing = read('launch', load, FRESH_MS, WAIT_MS);
+  const alsoFailing = read('launch', load, FRESH_MS, WAIT_MS);
+  assert.equal(loads.length, 2, 'concurrent waiting readers share one refresh');
   loads[1].reject(new Error('fetch failed'));
   assert.equal((await failing).value, 'v1');
-  assert.deepEqual(backgroundErrors, [['launch', 'fetch failed']]);
+  assert.equal((await alsoFailing).value, 'v1');
+  await settle();
+  assert.deepEqual(backgroundErrors, [['launch', 'fetch failed']], 'one failure is reported once');
 
   // The service no longer knows the promotion: the copy is gone, so the reader sees the failure.
   const dropped = read('launch', load, FRESH_MS, WAIT_MS);
@@ -134,6 +138,59 @@ test('a reader with a wait gets the old copy when the refresh fails, unless the 
   assert.equal(loads.length, 4, 'with no copy left the read waits for the service');
   loads[3].resolve('v2');
   assert.equal((await next).value, 'v2');
+});
+
+test('a refresh already late is not waited for again', async () => {
+  const { clock, read, load, loads } = setup();
+  const first = read('launch', load);
+  loads[0].resolve('v1');
+  await first;
+
+  // The service hangs: the first reader waits, then gets the old copy.
+  clock.time += 60 * 60_000;
+  assert.equal((await read('launch', load, FRESH_MS, WAIT_MS)).value, 'v1');
+  assert.equal(loads.length, 2);
+
+  // Later readers on the same hung refresh get the old copy at once.
+  clock.time += WAIT_MS;
+  const started = Date.now();
+  assert.equal((await read('launch', load, FRESH_MS, WAIT_MS)).value, 'v1');
+  assert.ok(Date.now() - started < WAIT_MS, 'no second wait');
+  assert.equal(loads.length, 2, 'still the one refresh');
+
+  // Once it settles, the next stale read starts a new refresh and waits for it again.
+  loads[1].resolve('v2');
+  await settle();
+  clock.time += 60 * 60_000;
+  const waiting = read('launch', load, FRESH_MS, WAIT_MS);
+  loads[2].resolve('v3');
+  assert.equal((await waiting).value, 'v3');
+});
+
+test('a refresh that drops the copy after the wait leaves the old copy served and reports nothing', async () => {
+  const notFound = new Error('promotions /v1/promotions/launch → 404');
+  const { clock, read, load, loads, backgroundErrors } = setup({ dropOn: (error) => error === notFound });
+  const first = read('launch', load);
+  loads[0].resolve('v1');
+  await first;
+
+  clock.time += 60 * 60_000;
+  assert.equal((await read('launch', load, FRESH_MS, WAIT_MS)).value, 'v1');
+  loads[1].reject(notFound);
+  await settle();
+  assert.deepEqual(backgroundErrors, []);
+  const next = read('launch', load, FRESH_MS, WAIT_MS);
+  assert.equal(loads.length, 3, 'the copy is gone, so the next reader waits for the service');
+  loads[2].resolve('v2');
+  assert.equal((await next).value, 'v2');
+});
+
+test('a reader with no copy waits for the load past its wait', async () => {
+  const { read, load, loads } = setup();
+  const first = read('launch', load, FRESH_MS, WAIT_MS);
+  await new Promise((resolve) => setTimeout(resolve, WAIT_MS * 2));
+  loads[0].resolve('v1');
+  assert.equal((await first).value, 'v1');
 });
 
 test('a failed refresh keeps the copy unless it is dropped, and only background failures are reported', async () => {

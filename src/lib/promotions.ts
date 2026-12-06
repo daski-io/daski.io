@@ -8,10 +8,10 @@
 //
 // Payloads are parsed strictly (src/lib/promotionView.ts) and cached per server
 // process (src/lib/snapshotCache.ts). A promotion page or its JSON never serves
-// a copy 30 seconds old or older while the service answers: it waits up to
-// 1.5 seconds for a new one, and only then falls back to the old copy. Its
-// freshness label and data delayed banner therefore describe the service's
-// own sync, not this cache.
+// a copy 30 seconds old or older while the service answers in time: it waits up
+// to 1.5 seconds for a new one, and serves the old copy only when the service
+// is late or fails. Whenever the service answers in time, the page's freshness
+// label and data delayed banner describe the service's own sync, not this cache.
 import type { Snapshot } from './api.ts';
 import { promotionsTarget, type NetworkConfig } from './network.ts';
 import { isAdvertisable } from './promotionPresentation.ts';
@@ -89,12 +89,13 @@ export async function getPromotionSummaries(target: PromotionsTarget): Promise<P
 }
 
 /** How long a promotion page or its JSON waits for a new copy before serving an older one. */
-export const PROMOTION_PAGE_WAIT_MS = 1_500;
+const PROMOTION_PAGE_WAIT_MS = 1_500;
 
 /**
  * One promotion's view; rejects with a 404 PromotionsHttpError for an unknown or
  * draft ID. A copy 30 seconds old or older is replaced first when the service
- * answers within PROMOTION_PAGE_WAIT_MS; otherwise the old copy is served.
+ * answers within PROMOTION_PAGE_WAIT_MS; when it is late or fails, the old copy
+ * is served, unless the failure is that 404.
  */
 export function getPromotionSnapshot(target: PromotionsTarget, id: string): Promise<Snapshot<PromotionView>> {
   const path = `/v1/promotions/${encodeURIComponent(id)}`;
