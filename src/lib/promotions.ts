@@ -65,8 +65,9 @@ const snapshots = createSnapshotCache({
   onBackgroundError: (key, error) => console.error(`promotions refresh failed for ${key}`, error),
 });
 
-// `maxAgeMs`: a cached copy at least this old is not served; the read waits for a new one,
-// for at most `waitMs` when given, and then serves the old copy.
+// `maxAgeMs`: a cached copy at least this old is not served; the read waits for a new one.
+// With `waitMs`, it waits at most that long from the refresh's start and then serves the
+// old copy, unless the refresh failed with a 404, which is thrown.
 async function cachedSnapshot<T>(
   key: string,
   load: () => Promise<T>,

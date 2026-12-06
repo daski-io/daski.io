@@ -153,9 +153,10 @@ test('a refresh already late is not waited for again', async () => {
 
   // Later readers on the same hung refresh get the old copy at once.
   clock.time += WAIT_MS;
-  const started = Date.now();
-  assert.equal((await read('launch', load, FRESH_MS, WAIT_MS)).value, 'v1');
-  assert.ok(Date.now() - started < WAIT_MS, 'no second wait');
+  const quick = read('launch', load, FRESH_MS, WAIT_MS);
+  const winner = await Promise.race([quick.then(() => 'read'), settle().then(() => 'tick')]);
+  assert.equal(winner, 'read', 'no second wait: the read settles before the next event-loop turn');
+  assert.equal((await quick).value, 'v1');
   assert.equal(loads.length, 2, 'still the one refresh');
 
   // Once it settles, the next stale read starts a new refresh and waits for it again.

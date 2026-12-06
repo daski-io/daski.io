@@ -85,7 +85,8 @@ export function createSnapshotCache({
     waitMs: number,
   ): Promise<Snapshot<T>> {
     const next = refresh(key, load);
-    const remaining = waitMs - (now() - (startedAt.get(key) ?? now()));
+    // Capped, so a clock stepping backwards never lengthens the wait.
+    const remaining = Math.min(waitMs, waitMs - (now() - (startedAt.get(key) ?? now())));
     if (remaining <= 0) {
       reportFailure(key, next);
       return entry;
