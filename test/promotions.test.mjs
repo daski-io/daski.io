@@ -389,6 +389,18 @@ test('promotion copy avoids refund, free and guaranteed wording', async () => {
   assert.doesNotMatch(copy, /Daski Marketplace/);
 });
 
+test('a promotion page and its JSON wait briefly for a copy under 30 seconds old', async () => {
+  // The cache only runs during server rendering, so this pins the reader's settings.
+  const source = await read('src/lib/promotions.ts');
+  assert.match(source, /const CACHE_FRESH_MS = 30_000;/);
+  assert.match(source, /const PROMOTION_PAGE_WAIT_MS = 1_500;/);
+  const reader = source.slice(source.indexOf('export function getPromotionSnapshot'));
+  assert.match(reader.slice(0, reader.indexOf('\n}\n')), /\}, CACHE_FRESH_MS, PROMOTION_PAGE_WAIT_MS\);/);
+  for (const route of ['src/pages/promo/[id].astro', 'src/pages/promo/[id].json.ts']) {
+    assert.match(await read(route), /getPromotionSnapshot\(target, id\)/);
+  }
+});
+
 test('the browser never calls the promotions service', async () => {
   const islands = await Promise.all([
     'src/views/PromotionPage.tsx',

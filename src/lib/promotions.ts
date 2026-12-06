@@ -6,10 +6,12 @@
 // /promo/<id>.json route, so the browser never calls the service. Without the
 // variable nothing here is called and promotions stay hidden.
 //
-// Payloads are parsed strictly (src/lib/promotionView.ts) and cached like the
-// gateway's in src/lib/api.ts: pages render the last good payload at once and
-// one background refresh per path starts once it is 30 seconds old
-// (src/lib/snapshotCache.ts).
+// Payloads are parsed strictly (src/lib/promotionView.ts) and cached per server
+// process (src/lib/snapshotCache.ts). A promotion page or its JSON never serves
+// a copy 30 seconds old or older while the service answers in time: it waits up
+// to 1.5 seconds for a new one, and serves the old copy only when the service
+// is late or fails. Whenever the service answers in time, the page's freshness
+// label and data delayed banner describe the service's own sync, not this cache.
 import type { Snapshot } from './api.ts';
 import { promotionsTarget, type NetworkConfig } from './network.ts';
 import { isAdvertisable } from './promotionPresentation.ts';
@@ -64,9 +66,16 @@ const snapshots = createSnapshotCache({
 });
 
 // `maxAgeMs`: a cached copy at least this old is not served; the read waits for a new one.
-async function cachedSnapshot<T>(key: string, load: () => Promise<T>, maxAgeMs?: number): Promise<Snapshot<T>> {
+// With `waitMs`, it waits at most that long from the refresh's start and then serves the
+// old copy, unless the refresh failed with a 404, which is thrown.
+async function cachedSnapshot<T>(
+  key: string,
+  load: () => Promise<T>,
+  maxAgeMs?: number,
+  waitMs?: number,
+): Promise<Snapshot<T>> {
   if (!import.meta.env?.SSR) return { value: await load(), fetchedAt: Date.now() };
-  return snapshots(key, load, maxAgeMs);
+  return snapshots(key, load, maxAgeMs, waitMs);
 }
 
 // Snapshots are keyed by origin so two configurations never share an entry.
@@ -80,14 +89,22 @@ export async function getPromotionSummaries(target: PromotionsTarget): Promise<P
   return value;
 }
 
-/** One promotion's view; rejects with a 404 PromotionsHttpError for an unknown or draft ID. */
+/** How long a promotion page or its JSON waits for a new copy before serving an older one. */
+const PROMOTION_PAGE_WAIT_MS = 1_500;
+
+/**
+ * One promotion's view; rejects with a 404 PromotionsHttpError for an unknown or
+ * draft ID. A copy 30 seconds old or older is replaced first when the service
+ * answers within PROMOTION_PAGE_WAIT_MS; when it is late or fails, the old copy
+ * is served, unless the failure is that 404.
+ */
 export function getPromotionSnapshot(target: PromotionsTarget, id: string): Promise<Snapshot<PromotionView>> {
   const path = `/v1/promotions/${encodeURIComponent(id)}`;
   return cachedSnapshot(cacheKey(target, path), async () => {
     const view = parsePromotionView(await fetchJson(target, path), target.chainId);
     if (view.id !== id) throw new Error(`promotions ${path} answered for promotion ${view.id}`);
     return view;
-  });
+  }, CACHE_FRESH_MS, PROMOTION_PAGE_WAIT_MS);
 }
 
 /**
