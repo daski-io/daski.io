@@ -23,6 +23,24 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    # Campaign measurement's store and runtime tests run against a real
+    # Postgres; each test file creates and drops its own database.
+    services:
+      postgres:
+        # Through Google's mirror, like the Dockerfile: anonymous Docker Hub
+        # pulls from shared runners hit its rate limit.
+        image: mirror.gcr.io/library/postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: measurement
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      MEASUREMENT_TEST_DATABASE_URL: postgres://postgres:measurement@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

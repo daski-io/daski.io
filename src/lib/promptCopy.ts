@@ -20,6 +20,19 @@ export function promptCopyPath(placement: PromptPlacement, search: string): stri
   return `/events/prompt-copy/${placement}/${source}/${creative}`;
 }
 
+/**
+ * Tells the page's campaign measurement (src/lib/measurement/browser.ts) that
+ * the setup prompt was written to the clipboard: it records the copy in the
+ * tab's visit and sends GA4's prompt_copy_succeeded.
+ */
+export function announcePromptCopy(): void {
+  try {
+    window.dispatchEvent(new CustomEvent('daski:prompt-copy'));
+  } catch {
+    // Measurement only.
+  }
+}
+
 export async function recordPromptCopy(placement: PromptPlacement): Promise<void> {
   try {
     await fetch(promptCopyPath(placement, window.location.search), {

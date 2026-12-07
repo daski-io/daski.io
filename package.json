@@ -12,13 +12,14 @@
     "astro": "astro",
     "lint": "astro check",
     "test": "node --experimental-strip-types --test test/*.test.mjs",
-    "test:runtime": "node scripts/test-agent-runtime.mjs && node scripts/test-server-start.mjs && node scripts/test-seo-runtime.mjs && node scripts/test-sales-runtime.mjs"
+    "test:runtime": "node scripts/test-agent-runtime.mjs && node scripts/test-server-start.mjs && node scripts/test-seo-runtime.mjs && node scripts/test-sales-runtime.mjs && node scripts/test-measurement-runtime.mjs"
   },
   "dependencies": {
     "@astrojs/node": "11.1.12",
     "@astrojs/react": "6.0.2",
     "@modelcontextprotocol/server": "2.3.1",
     "astro": "7.4.7",
+    "pg": "8.22.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "zod": "4.6.7"
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@astrojs/check": "0.9.10",
     "@types/node": "^22.20.3",
+    "@types/pg": "8.20.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "typescript": "^5.9.3"

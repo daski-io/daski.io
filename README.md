@@ -4,7 +4,7 @@ status: canonical
 authority: current repository implementation and approved maintainer workflow
 owner: repository maintainers
 effective-date: 2026-10-16
-last-verified: 2026-12-02 (setup environment check; other guidance retains its dates)
+last-verified: 2026-12-06 (campaign measurement; other guidance retains its dates)
 supersedes: repository-wide agent files as the home of general repository guidance
 superseded-by: none
 sensitivity: public-safe
@@ -39,7 +39,18 @@ shell commands with internet access before any setup step, and otherwise
 tells the user, in a fixed message, to use an agent on their own computer.
 The MCP server instructions point to the same check.
 
-Successful setup-prompt button copies can be counted in the site's HTTP logs.
+Campaign landings and setup-prompt copies are measured twice: GA4 (property
+`G-PSCGLVFHHW` on the mainnet site, with `prompt_copy_succeeded` after a
+successful copy) and a first-party measure in the website's own Postgres:
+a registry of opaque placement references (`ref`), one `landing_view` per
+browser visit on the home, agents and service pages, each successful copy,
+and an authenticated report of visit-to-copy rates per placement and traffic
+class over an exact UTC interval. Without `MEASUREMENT_DATABASE_URL` the
+first-party measure is off and nothing else changes. Registration, QA
+sessions, the report, coverage and the off switch:
+[campaign measurement](docs/campaign-measurement.md).
+
+Successful setup-prompt button copies can also be counted in the site's HTTP logs.
 Filter the website service by method `POST`, status `204`, and paths starting
 with `/events/prompt-copy/`. The path has three bounded dimensions: prompt
 placement (home, agents, service), source (`utm_source`) and creative
@@ -103,7 +114,8 @@ trusts one forwarded hop. Mainnet refuses MCP until `EDGE_SECRET` is set; a
 local server without it keys clients by the socket peer. Public gateway
 routing retains the gateway's own ingress client address.
 
-The website owns no transaction state, payer keys, chain signer, or database.
+The website owns no transaction state, payer keys or chain signer. Its only
+database is the optional campaign measurement store.
 Its MCP tool names, schemas, and result envelopes retain the established buyer
 contract (`test/fixtures/gateway-wire/mcp-tool-surface.json`, the gateway's
 retained copy). Within that contract the server accepts the harmless forms
