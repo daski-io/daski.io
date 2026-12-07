@@ -3,7 +3,7 @@ import { CodeBlock } from './ui/CodeBlock';
 import { Section } from './ui/Section';
 import { SectionHead } from './ui/SectionHead';
 import { agentPrompt } from '../lib/chains';
-import { recordPromptCopy, type PromptPlacement } from '../lib/promptCopy';
+import { announcePromptCopy, recordPromptCopy, type PromptPlacement } from '../lib/promptCopy';
 
 interface AgentPromptSectionProps {
   /** Public gateway origin of the active network; null hides the section while the network has no gateway. */
@@ -30,7 +30,10 @@ export function AgentPromptSection({ gatewayUrl, siteUrl, placement, serviceName
           : 'Copy-paste this prompt to empower your agent to buy services on daski marketplace.'}
         action={action}
       />
-      <CodeBlock copy={prompt} copyLabel="Copy" size="lg" onCopied={() => void recordPromptCopy(placement)}>
+      <CodeBlock copy={prompt} copyLabel="Copy" size="lg" onCopied={() => {
+        void recordPromptCopy(placement);
+        announcePromptCopy();
+      }}>
         {prompt}
       </CodeBlock>
     </Section>

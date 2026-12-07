@@ -8,6 +8,7 @@ const { gatewayUrl, siteUrl } = networkConfig();
 ---
 <BaseLayout
   {...PAGE_METADATA['/agents']}
+  measurement={{ surface: 'agents' }}
 >
   <AgentsPage client:load gatewayUrl={gatewayUrl} siteUrl={siteUrl} />
 </BaseLayout>
