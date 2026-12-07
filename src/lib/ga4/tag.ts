@@ -50,10 +50,14 @@ export function analyticsOptOut(navigatorLike: { globalPrivacyControl?: unknown;
     || windowDoNotTrack === '1';
 }
 
-/** EEA, United Kingdom and Switzerland (ISO 3166-1 alpha-2): analytics storage is denied by default. */
+/**
+ * EEA, United Kingdom and Switzerland (ISO 3166-1 alpha-2), including the EU
+ * territories that have codes of their own: analytics storage is denied by default.
+ */
 export const CONSENT_REQUIRED_REGIONS = [
   'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT',
   'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'GB', 'CH',
+  'AX', 'GF', 'GP', 'MF', 'MQ', 'RE', 'YT',
 ];
 
 /** The gtag commands that set consent defaults and configure the property, in order. */

@@ -22,7 +22,7 @@ test('GA4 receives a sanitized location and referrer origin, with advertising of
   assert.equal(general[2].ad_personalization, 'denied');
   assert.equal(general[2].analytics_storage, 'granted');
   assert.equal(regional[2].analytics_storage, 'denied');
-  assert.ok(regional[2].region.includes('DE') && regional[2].region.includes('GB') && regional[2].region.includes('CH'));
+  for (const code of ['DE', 'GB', 'CH', 'NO', 'RE', 'GF', 'AX']) assert.ok(regional[2].region.includes(code), code);
   // The sanitized location applies to every later event, not only the page view.
   assert.deepEqual(set, ['set', { page_location: 'https://daski.io/', page_referrer: '' }]);
   assert.equal(config[1], 'G-PSCGLVFHHW');
