@@ -21,9 +21,8 @@ export function promptCopyPath(placement: PromptPlacement, search: string): stri
 }
 
 /**
- * Tells the page's campaign measurement (src/lib/measurement/browser.ts) that
- * the setup prompt was written to the clipboard: it records the copy in the
- * tab's visit and sends GA4's prompt_copy_succeeded.
+ * Tells the page's GA4 runtime (src/lib/measurement/browser.ts) that the setup
+ * prompt was written to the clipboard: it sends prompt_copy_succeeded.
  */
 export function announcePromptCopy(): void {
   try {

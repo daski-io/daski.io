@@ -37,7 +37,6 @@ if (!service) {
   description={service?.serviceDescription ?? error ?? 'Service not found.'}
   canonicalUrl={service ? canonicalPageUrl(servicePath(service), network.siteUrl) : undefined}
   noindex={!service}
-  measurement={service ? { surface: 'service', service: service.serviceId } : undefined}
 >
   {service ? (
     <ServiceDetailPage

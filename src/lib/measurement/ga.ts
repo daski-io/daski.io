@@ -6,7 +6,8 @@
 // the regions whose rules require a choice before analytics cookies, where
 // GA4 receives cookieless measurement instead. A browser that sends Global
 // Privacy Control or Do Not Track does not load the tag at all.
-import { isPlacementRef } from './schema.ts';
+/** A placement reference: 1-64 lower-case letters, digits and inner hyphens. */
+const PLACEMENT_REF = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 
 /** The production property's measurement ID, on the mainnet site only. */
 export const DEFAULT_GA4_MEASUREMENT_ID = 'G-PSCGLVFHHW';
@@ -30,7 +31,7 @@ export function sanitizeLocation(href: string): string {
     if (value) kept.set(name, value.slice(0, KEPT_VALUE_MAX));
   }
   const refs = url.searchParams.getAll('ref');
-  if (refs.length === 1 && isPlacementRef(refs[0])) kept.set('ref', refs[0]);
+  if (refs.length === 1 && PLACEMENT_REF.test(refs[0])) kept.set('ref', refs[0]);
   const query = kept.toString();
   return `${url.origin}${url.pathname}${query ? `?${query}` : ''}`;
 }
