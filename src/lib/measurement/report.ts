@@ -96,9 +96,9 @@ export interface Coverage {
   firstCoveredAt: string | null;
   /** End of the coverage window checked: the interval's end plus 30 minutes, or the data cutoff if earlier. */
   checkedThrough: string;
-  /** Minutes of the elapsed interval with no collector coverage. */
+  /** Elapsed minutes of the coverage window with no collector coverage. */
   uncoveredMinutes: number;
-  /** Minutes of the interval in which the collector failed to store a batch. */
+  /** Minutes of the coverage window in which the collector failed to store a batch. */
   collectorErrorMinutes: number;
   unavailable: { from: string; to: string; reason: string }[];
 }
@@ -253,19 +253,22 @@ export async function buildReport(pool: pg.Pool, query: ReportQuery): Promise<Re
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     await client.query(`SET LOCAL statement_timeout = '30s'`);
     const cutoff = (await client.query<{ now: Date }>('SELECT now() AS now')).rows[0].now;
-    const params = [query.from, query.to, cutoff, query.qaLabel ?? null];
+    // The snapshot is the data cutoff: rows committed after it are invisible.
+    // (Comparing receipt times with the cutoff would also drop rows across a
+    // small step of the database's wall clock.)
+    const params = [query.from, query.to, query.qaLabel ?? null];
     const windowEnd = new Date(Math.min(query.to.getTime() + VISIT_TIMEOUT_MS, cutoff.getTime()));
     const counted = await client.query<LineRow>(`
       WITH cohort AS (
         SELECT DISTINCT ON (visit_id) visit_id, source_class, placement_ref, utm_label, traffic_class, utm_mismatch
         FROM measurement_events
-        WHERE kind = 'landing_view' AND observed_at >= $1 AND observed_at < $2 AND received_at <= $3
-          AND ($4::text IS NULL OR qa_label = $4)
+        WHERE kind = 'landing_view' AND observed_at >= $1 AND observed_at < $2
+          AND ($3::text IS NULL OR qa_label = $3)
         ORDER BY visit_id, observed_at, event_id
       ),
       copies AS (
         SELECT visit_id, count(*) AS n FROM measurement_events
-        WHERE kind = 'prompt_copy_succeeded' AND received_at <= $3 AND visit_id IN (SELECT visit_id FROM cohort)
+        WHERE kind = 'prompt_copy_succeeded' AND visit_id IN (SELECT visit_id FROM cohort)
         GROUP BY visit_id
       ),
       cohort_lines AS (
@@ -279,11 +282,11 @@ export async function buildReport(pool: pg.Pool, query: ReportQuery): Promise<Re
         SELECT e.source_class, e.placement_ref, e.utm_label, e.traffic_class,
                0 AS visits, 0 AS converted, 0 AS copies, 0 AS mismatches, count(*) AS unmatched
         FROM measurement_events e
-        WHERE e.kind = 'prompt_copy_succeeded' AND e.observed_at >= $1 AND e.observed_at < $2 AND e.received_at <= $3
-          AND ($4::text IS NULL OR e.qa_label = $4)
+        WHERE e.kind = 'prompt_copy_succeeded' AND e.observed_at >= $1 AND e.observed_at < $2
+          AND ($3::text IS NULL OR e.qa_label = $3)
           AND NOT EXISTS (
             SELECT 1 FROM measurement_events l
-            WHERE l.visit_id = e.visit_id AND l.kind = 'landing_view' AND l.received_at <= $3)
+            WHERE l.visit_id = e.visit_id AND l.kind = 'landing_view')
         GROUP BY 1, 2, 3, 4
       )
       SELECT * FROM cohort_lines UNION ALL SELECT * FROM unmatched_lines`, params);
@@ -298,7 +301,7 @@ export async function buildReport(pool: pg.Pool, query: ReportQuery): Promise<Re
                                               interval '1 minute') AS m(minute)
          WHERE NOT EXISTS (SELECT 1 FROM measurement_minutes c WHERE c.minute = m.minute)) AS uncovered,
         (SELECT count(*) FROM measurement_collector_errors e
-         WHERE e.minute >= date_trunc('minute', $1::timestamptz) AND e.minute <= $2) AS errors,
+         WHERE e.minute >= date_trunc('minute', $1::timestamptz) AND e.minute < $2) AS errors,
         (SELECT min(minute) FROM measurement_minutes) AS first`, coverageParams)).rows[0];
     const unavailable = (await client.query<{ starts_at: Date; ends_at: Date; reason: string }>(`
       SELECT starts_at, ends_at, reason FROM measurement_unavailable

@@ -261,17 +261,22 @@ export async function retirePlacement(db: Queryable, ref: string, reason: string
 
 // --- Events -----------------------------------------------------------------
 
-/** Inserts events; a repeated event ID keeps its first observation. Returns how many were new. */
+/**
+ * Inserts events; a repeated event ID keeps its first observation. Returns
+ * how many were new. The receipt time is the database's clock, the same
+ * clock as a report's data cutoff, and an observation is never later than it.
+ */
 export async function insertEvents(db: Queryable, events: StoredEvent[], schemaVersion: number): Promise<number> {
   if (events.length === 0) return 0;
-  const columns = 14;
+  const columns = 13;
   const values: unknown[] = [];
   const tuples = events.map((event, index) => {
-    values.push(event.eventId, schemaVersion, event.kind, event.visitId, event.observedAt, event.receivedAt,
+    values.push(event.eventId, schemaVersion, event.kind, event.visitId, event.observedAt,
       event.surface, event.serviceId, event.sourceClass, event.placementRef, event.utmLabel, event.utmMismatch,
       event.traffic, event.qaLabel);
-    const base = index * columns;
-    return `(${Array.from({ length: columns }, (_, i) => `$${base + i + 1}`).join(', ')})`;
+    const p = (column: number) => `$${index * columns + column}`;
+    return `(${p(1)}, ${p(2)}, ${p(3)}, ${p(4)}, least(${p(5)}::timestamptz, now()), now(), `
+      + `${[6, 7, 8, 9, 10, 11, 12, 13].map(p).join(', ')})`;
   });
   const result = await db.query(`
     INSERT INTO measurement_events

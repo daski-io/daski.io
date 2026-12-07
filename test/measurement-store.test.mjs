@@ -65,7 +65,7 @@ after(async () => {
 });
 
 const SITE = 'https://sandbox.daski.io';
-function call(route, { method = 'GET', path, body, token, headers = {}, params = {} }) {
+function call(route, { method = 'GET', path, body, token, headers = {}, params = {}, clientAddress = '203.0.113.7' }) {
   const url = new URL(path, SITE);
   const request = new Request(url, {
     method,
@@ -76,7 +76,7 @@ function call(route, { method = 'GET', path, body, token, headers = {}, params =
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  return route({ request, url, params, clientAddress: '203.0.113.7' });
+  return route({ request, url, params, clientAddress });
 }
 
 async function register(placement) {
@@ -90,13 +90,20 @@ async function qaToken(label) {
   return (await response.json()).token;
 }
 
-/** A simulated browser driving the same VisitTracker the site runs, delivering to the collector. */
+/**
+ * A simulated browser driving the same VisitTracker the site runs, delivering
+ * to the collector from its own client address (the collector limits each
+ * address to 120 events a minute).
+ */
+let browsers = 0;
 class Browser {
   constructor({ userAgent = BROWSER, automated = false, clock = () => Date.now() } = {}) {
     this.userAgent = userAgent;
     this.automated = automated;
     this.clock = clock;
     this.sent = [];
+    browsers += 1;
+    this.address = `198.51.100.${browsers}`;
   }
 
   tab() {
@@ -118,7 +125,7 @@ class Browser {
 
   async post(batch) {
     const response = await call(mod.events, {
-      method: 'POST', path: '/measurement/v1/events', body: batch,
+      method: 'POST', path: '/measurement/v1/events', body: batch, clientAddress: this.address,
       headers: { 'sec-fetch-site': 'same-origin', 'user-agent': this.userAgent },
     });
     return response.status;
@@ -315,6 +322,13 @@ test('fixture 3: out-of-order and retried delivery converge once; a collector er
   const copy = browser.tracker(tab, destination).promptCopied();
   // The copy arrives before its landing: it is flagged unmatched, not credited.
   assert.equal(await browser.deliver(copy), 204);
+  // One client is limited to 120 events a minute; the browser retries a 429 later with the same IDs.
+  const flood = new Browser();
+  const visit = () => flood.tracker(flood.tab(), '/').rendered(mod.schema.UNTAGGED, 'unverified', 'navigate');
+  const statuses = [];
+  for (let i = 0; i < 121; i++) statuses.push(await flood.deliver(visit()));
+  assert.equal(statuses.filter(status => status === 204).length, 120);
+  assert.equal(statuses.at(-1), 429);
   let result = await report({ ref: 'fx3-a', traffic: 'qa' });
   assert.deepEqual(counts(result.rows[0].traffic.qa), { visits: 0, convertedVisits: 0, copyActions: 0 });
   assert.equal(result.rows[0].traffic.qa.unmatchedCopies, 1);
@@ -332,8 +346,8 @@ test('fixture 3: out-of-order and retried delivery converge once; a collector er
     await broken.stop();
   }
   // Retries of both observations, after the collector recovers, count once.
-  for (const batch of browser.sent) await browser.post(batch);
-  for (const batch of browser.sent) await browser.post(batch);
+  for (const batch of browser.sent) assert.equal(await browser.post(batch), 204);
+  for (const batch of browser.sent) assert.equal(await browser.post(batch), 204);
   result = await report({ ref: 'fx3-a', traffic: 'qa' });
   assert.deepEqual(counts(result.rows[0].traffic.qa), { visits: 1, convertedVisits: 1, copyActions: 1 });
   assert.equal(result.rows[0].traffic.qa.unmatchedCopies, 0);
@@ -344,13 +358,13 @@ test('fixture 3: out-of-order and retried delivery converge once; a collector er
 
   // A crawler that runs scripts, and a browser reporting automation, add no customer visits.
   const customerBefore = (await report({ ref: 'fx3-a' })).rows[0].traffic;
-  await new Browser({ userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)' }).open(new Browser().tab(), destination, '?ref=fx3-a');
-  await new Browser({ automated: true }).open(new Browser().tab(), destination, '?ref=fx3-a');
+  assert.equal(await new Browser({ userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)' }).open(new Browser().tab(), destination, '?ref=fx3-a'), 204);
+  assert.equal(await new Browser({ automated: true }).open(new Browser().tab(), destination, '?ref=fx3-a'), 204);
   const afterBots = (await report({ ref: 'fx3-a' })).rows[0].traffic;
   assert.equal(afterBots.customer.visits, customerBefore.customer.visits);
   assert.equal(afterBots.automated.visits, customerBefore.automated.visits + 2);
   // A real customer visit counts as eligible.
-  await new Browser().open(new Browser().tab(), destination, '?ref=fx3-a');
+  assert.equal(await new Browser().open(new Browser().tab(), destination, '?ref=fx3-a'), 204);
   assert.equal((await report({ ref: 'fx3-a' })).rows[0].traffic.customer.visits, customerBefore.customer.visits + 1);
 
   // An interval the collector did not cover is incomplete: counts stay, rates are unavailable.
