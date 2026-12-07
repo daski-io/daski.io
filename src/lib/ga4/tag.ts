@@ -1,12 +1,11 @@
 // Google Analytics 4 (gtag.js) helpers. Pure: the browser runtime applies them.
 //
-// GA4 receives only sanitized page locations (origin, path, UTM tags and a
-// well-formed placement reference) and referrer origins. Advertising storage
-// and signals stay off everywhere; analytics storage is denied by default in
-// the regions whose rules require a choice before analytics cookies, where
-// GA4 receives cookieless measurement instead. A browser that sends Global
-// Privacy Control or Do Not Track does not load the tag at all.
-import { isPlacementRef } from './schema.ts';
+// GA4 receives only sanitized page locations (origin, path and UTM tags) and
+// referrer origins. Advertising storage and signals stay off everywhere;
+// analytics storage is denied by default in the regions whose rules require a
+// choice before analytics cookies, where GA4 receives cookieless measurement
+// instead. A browser that sends Global Privacy Control or Do Not Track does
+// not load the tag at all.
 
 /** The production property's measurement ID, on the mainnet site only. */
 export const DEFAULT_GA4_MEASUREMENT_ID = 'G-PSCGLVFHHW';
@@ -29,8 +28,6 @@ export function sanitizeLocation(href: string): string {
     const value = url.searchParams.get(name);
     if (value) kept.set(name, value.slice(0, KEPT_VALUE_MAX));
   }
-  const refs = url.searchParams.getAll('ref');
-  if (refs.length === 1 && isPlacementRef(refs[0])) kept.set('ref', refs[0]);
   const query = kept.toString();
   return `${url.origin}${url.pathname}${query ? `?${query}` : ''}`;
 }
@@ -53,10 +50,14 @@ export function analyticsOptOut(navigatorLike: { globalPrivacyControl?: unknown;
     || windowDoNotTrack === '1';
 }
 
-/** EEA, United Kingdom and Switzerland (ISO 3166-1 alpha-2): analytics storage is denied by default. */
+/**
+ * EEA, United Kingdom and Switzerland (ISO 3166-1 alpha-2), including the EU
+ * territories that have codes of their own: analytics storage is denied by default.
+ */
 export const CONSENT_REQUIRED_REGIONS = [
   'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT',
   'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'GB', 'CH',
+  'AX', 'GF', 'GP', 'MF', 'MQ', 'RE', 'YT',
 ];
 
 /** The gtag commands that set consent defaults and configure the property, in order. */
@@ -77,5 +78,3 @@ export function gtagCommands(measurementId: string, location: string, referrer: 
     }],
   ];
 }
-
-export const PROMPT_COPY_EVENT = 'prompt_copy_succeeded';

@@ -3,7 +3,7 @@ import { CodeBlock } from './ui/CodeBlock';
 import { Section } from './ui/Section';
 import { SectionHead } from './ui/SectionHead';
 import { agentPrompt } from '../lib/chains';
-import { announcePromptCopy, recordPromptCopy, type PromptPlacement } from '../lib/promptCopy';
+import { recordPromptCopy, sendPromptCopyToGa4, type PromptPlacement } from '../lib/promptCopy';
 
 interface AgentPromptSectionProps {
   /** Public gateway origin of the active network; null hides the section while the network has no gateway. */
@@ -32,7 +32,7 @@ export function AgentPromptSection({ gatewayUrl, siteUrl, placement, serviceName
       />
       <CodeBlock copy={prompt} copyLabel="Copy" size="lg" onCopied={() => {
         void recordPromptCopy(placement);
-        announcePromptCopy();
+        sendPromptCopyToGa4();
       }}>
         {prompt}
       </CodeBlock>

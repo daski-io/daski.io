@@ -1,6 +1,5 @@
 import type { APIRoute } from 'astro';
 import { PROMPT_CREATIVES, PROMPT_PLACEMENTS, PROMPT_SOURCES } from '../../../lib/promptCopy.ts';
-import { isSameOriginRequest } from '../../../lib/sameOrigin.ts';
 
 export const prerender = false;
 
@@ -9,7 +8,15 @@ export const ALL: APIRoute = ({ request, params }) => {
   if (request.method !== 'POST') return new Response(null, { status: 405, headers });
 
   const url = new URL(request.url);
-  if (!isSameOriginRequest(request)) return new Response(null, { status: 403, headers });
+  // Browser fetch metadata survives TLS termination and a no-referrer policy.
+  // Older browsers can establish same-origin through their Origin header.
+  const site = request.headers.get('sec-fetch-site');
+  const origin = request.headers.get('origin');
+  const explicitOrigin = origin !== null && origin !== 'null';
+  if ((site !== null && site !== 'same-origin') || (explicitOrigin && origin !== url.origin)
+      || (site !== 'same-origin' && !explicitOrigin)) {
+    return new Response(null, { status: 403, headers });
+  }
 
   const parts = params.dimensions?.split('/') ?? [];
   const [placement, source, creative] = parts;

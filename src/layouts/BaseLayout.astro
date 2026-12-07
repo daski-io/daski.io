@@ -5,8 +5,7 @@ import { siteName, siteTitle } from '../lib/chains';
 import { networkConfig, networkView } from '../lib/network';
 import { pageSalesStatus, salesPauseNotice } from '../lib/salesStatus';
 import { canonicalPageUrl, descriptionExcerpt, homeDescription, pageTitle, SOCIAL_IMAGE } from '../lib/seo';
-import { measurementRuntime } from '../lib/measurement/runtime';
-import type { Surface } from '../lib/measurement/schema';
+import { ga4MeasurementId } from '../lib/ga4/config';
 import '../styles/app.css';
 
 export interface Props {
@@ -14,8 +13,6 @@ export interface Props {
   description?: string;
   canonicalUrl?: string;
   noindex?: boolean;
-  /** A supported campaign landing surface: the home, agents or a service page. */
-  measurement?: { surface: Surface; service?: string };
 }
 
 // The instance's network is resolved once on the server; islands receive the
@@ -29,13 +26,9 @@ const {
   description: pageDescription = homeDescription(network),
   canonicalUrl = canonicalPageUrl(pathname, network.siteUrl),
   noindex = false,
-  measurement,
 } = Astro.props;
-// Campaign measurement (docs/campaign-measurement.md): GA4 and first-party
-// visits and copies. Every page keeps a visit alive; only supported surfaces
-// record a landing. Computed without waiting on any service.
-const pageMeasurement = measurementRuntime().page(measurement?.surface ?? null, measurement?.service ?? null);
-const measuring = pageMeasurement.collect || pageMeasurement.ga !== null;
+// GA4 (docs/campaign-measurement.md): null when this instance loads no tag.
+const ga4 = ga4MeasurementId(network.id);
 // Every page shows the sales pause banner under the header while the gateway
 // has paused sales; an unreadable or slow status shows nothing.
 const salesPause = salesPauseNotice(await pageSalesStatus(network));
@@ -100,9 +93,9 @@ const website = {
       <slot />
       <Footer network={view} />
     </div>
-    {measuring && <script type="application/json" id="daski-measurement" set:html={JSON.stringify(pageMeasurement).replace(/</g, '\\u003c')} />}
+    {ga4 && <script type="application/json" id="daski-ga4" set:html={JSON.stringify({ id: ga4 })} />}
     <script>
-      import '../lib/measurement/browser.ts';
+      import '../lib/ga4/browser.ts';
     </script>
   </body>
 </html>
