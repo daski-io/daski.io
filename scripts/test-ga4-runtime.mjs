@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-// GA4 in the built site: which pages carry its configuration on each network,
-// that the tag is not in the first-byte HTML and that the copy event is wired
-// to the prompt's Copy button. Each scenario runs in a fresh process.
+// GA4 in the built site: which pages carry its measurement ID on each network,
+// that the tag is not in the first-byte HTML and that the prompt's Copy button
+// sends prompt_copy_succeeded. Each scenario runs in a fresh process.
 const scenario = process.argv[2];
 if (!scenario) {
   for (const name of ['mainnet', 'mainnet-off', 'testnet', 'testnet-named']) {
@@ -58,35 +58,39 @@ async function page(path) {
   const response = await fetch(origin + path);
   assert.equal(response.status, 200, path);
   const html = await response.text();
-  const match = /<script type="application\/json" id="daski-measurement">([^<]*)<\/script>/.exec(html);
+  const match = /<script type="application\/json" id="daski-ga4">([^<]*)<\/script>/.exec(html);
   return { html, config: match ? JSON.parse(match[1]) : null };
 }
 
-/** The layout's GA4 runtime: inlined as a module script when small, otherwise a bundled module. */
-async function runtimeSource(html) {
+/** The layout's GA4 loader: inlined as a module script when small, otherwise a bundled module. */
+async function loaderSource(html) {
   for (const [, body] of html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)) {
-    if (body.includes('daski-measurement')) return body;
+    if (body.includes('daski-ga4')) return body;
   }
   for (const [, src] of html.matchAll(/<script type="module" src="(\/_astro\/[^"]+\.js)"><\/script>/g)) {
     const body = await (await fetch(origin + src)).text();
-    if (body.includes('daski-measurement')) return body;
+    if (body.includes('daski-ga4')) return body;
   }
   return null;
 }
 
 try {
-  const expected = { mainnet: { ga: 'G-PSCGLVFHHW' }, 'mainnet-off': null, testnet: null, 'testnet-named': { ga: 'G-TEST1234' } }[scenario];
+  const expected = { mainnet: { id: 'G-PSCGLVFHHW' }, 'mainnet-off': null, testnet: null, 'testnet-named': { id: 'G-TEST1234' } }[scenario];
   for (const path of ['/', '/agents', `/service/${service.serviceId}`, '/providers']) {
     const { html, config } = await page(path);
     assert.deepEqual(config, expected, path);
-    // Every page carries the runtime; it loads the tag only after the page is
+    // Every page carries the loader; it loads the tag only after the page is
     // visible, so no Google script is in the first-byte HTML.
-    const runtime = await runtimeSource(html);
-    assert.ok(runtime, `${path} carries the GA4 runtime`);
-    assert.match(runtime, /prompt_copy_succeeded/, path);
-    assert.match(runtime, /daski:prompt-copy/, path);
-    assert.doesNotMatch(html.replace(runtime, ''), /googletagmanager/, path);
+    const loader = await loaderSource(html);
+    assert.ok(loader, `${path} carries the GA4 loader`);
+    assert.match(loader, /googletagmanager\.com\/gtag\/js/, path);
+    assert.doesNotMatch(html.replace(loader, ''), /googletagmanager/, path);
   }
+  // The prompt's Copy button sends the event through the page's gtag.
+  const assets = new URL('../dist/client/_astro/', import.meta.url);
+  const sources = await Promise.all((await readdir(assets)).filter(name => name.endsWith('.js'))
+    .map(name => readFile(new URL(name, assets), 'utf8')));
+  assert.ok(sources.some(source => source.includes('prompt_copy_succeeded') && source.includes('gtag')), 'the Copy handler sends prompt_copy_succeeded');
   console.log(`Built website GA4: ${scenario} — page configuration and runtime passed.`);
 } finally {
   site.close();

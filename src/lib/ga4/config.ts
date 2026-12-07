@@ -1,12 +1,6 @@
-// GA4 settings from the process environment. Pure: tests pass an env.
-import { DEFAULT_GA4_MEASUREMENT_ID, isGa4MeasurementId } from './ga.ts';
+// GA4 settings from the process environment.
+import { DEFAULT_GA4_MEASUREMENT_ID, isGa4MeasurementId } from './tag.ts';
 import type { NetworkId } from '../chains.ts';
-
-/** What the shared layout tells the browser runtime (browser.ts). */
-export interface PageMeasurement {
-  /** GA4 measurement ID to load. */
-  ga: string;
-}
 
 type Env = Record<string, string | undefined>;
 
@@ -28,11 +22,11 @@ export function resolveGa4MeasurementId(env: Env, network: NetworkId): string | 
 
 let resolved: { network: NetworkId; id: string | null } | null = null;
 
-/** The page configuration for this instance, or null when GA4 is off. */
-export function pageMeasurement(network: NetworkId): PageMeasurement | null {
+/** The GA4 measurement ID this instance's pages load, or null when GA4 is off. */
+export function ga4MeasurementId(network: NetworkId): string | null {
   if (resolved?.network !== network) {
     const env = (globalThis as { process?: { env?: Env } }).process?.env ?? {};
     resolved = { network, id: resolveGa4MeasurementId(env, network) };
   }
-  return resolved.id ? { ga: resolved.id } : null;
+  return resolved.id;
 }

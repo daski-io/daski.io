@@ -5,7 +5,7 @@ authority: current repository implementation
 owner: repository maintainers
 effective-date: 2026-12-07
 last-verified: 2026-12-07
-supersedes: the first-party measurement store of 2026-12-06, removed before release
+supersedes: none
 superseded-by: none
 sensitivity: public-safe
 related-repositories: daski-io/daski.io
@@ -14,22 +14,21 @@ review-trigger: change to the GA4 tag, its consent defaults or the events it sen
 
 # Campaign landing and prompt-copy measurement
 
-Google Analytics 4 measures campaign landings and setup-prompt copies. The
-website keeps no measurement data of its own.
+Google Analytics 4 measures campaign landings and setup-prompt copies.
 
 ## What the site sends
 
 - **The tag.** The shared layout tells every page which property to load;
-  `src/lib/measurement/browser.ts` loads gtag.js once the page is visible
+  `src/lib/ga4/browser.ts` loads gtag.js once the page is visible
   (a prerendered page waits for activation). The tag is not in the first-byte
   HTML. The mainnet site uses the production property `G-PSCGLVFHHW`;
   `GA4_MEASUREMENT_ID` names another property or turns the tag `off`. The
   testnet site loads GA4 only when `GA4_MEASUREMENT_ID` names a property.
-- **Page views.** GA4's own, with a sanitized page location: origin, path,
+- **Page views.** GA4's own, with a sanitized page location: origin, path and
   the UTM tags (`utm_source`, `utm_medium`, `utm_campaign`, `utm_content`,
-  `utm_term`, each up to 100 characters) and a well-formed `ref`. Every other
-  query value is dropped. The referrer is cut to its origin. The same values
-  apply to every later event on the page.
+  `utm_term`, each up to 100 characters). Every other query value is
+  dropped. The referrer is cut to its origin. The same values apply to every
+  later event on the page.
 - **`prompt_copy_succeeded`.** Sent once per successful click of the setup
   prompt's Copy button, after the clipboard write resolves, with no
   parameters. A denied or failed write sends nothing. Copies made outside the
@@ -51,8 +50,8 @@ that started it. Give each placement and arm its own combination of
 `utm_source`, `utm_medium`, `utm_campaign` and `utm_content`: two arms that
 share all four cannot be told apart, for example an organic post and a paid
 ad with the same headline need different `utm_medium` or `utm_campaign`
-values. A `ref` stays visible in the page location for reference. Report
-copies per session by session campaign and session manual ad content.
+values. Report copies per session by session campaign and session manual ad
+content.
 
 Tag QA visits with their own `utm_campaign` (for example `qa-<date>`) so they
 can be filtered out.

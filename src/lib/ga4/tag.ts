@@ -1,13 +1,11 @@
 // Google Analytics 4 (gtag.js) helpers. Pure: the browser runtime applies them.
 //
-// GA4 receives only sanitized page locations (origin, path, UTM tags and a
-// well-formed placement reference) and referrer origins. Advertising storage
-// and signals stay off everywhere; analytics storage is denied by default in
-// the regions whose rules require a choice before analytics cookies, where
-// GA4 receives cookieless measurement instead. A browser that sends Global
-// Privacy Control or Do Not Track does not load the tag at all.
-/** A placement reference: 1-64 lower-case letters, digits and inner hyphens. */
-const PLACEMENT_REF = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
+// GA4 receives only sanitized page locations (origin, path and UTM tags) and
+// referrer origins. Advertising storage and signals stay off everywhere;
+// analytics storage is denied by default in the regions whose rules require a
+// choice before analytics cookies, where GA4 receives cookieless measurement
+// instead. A browser that sends Global Privacy Control or Do Not Track does
+// not load the tag at all.
 
 /** The production property's measurement ID, on the mainnet site only. */
 export const DEFAULT_GA4_MEASUREMENT_ID = 'G-PSCGLVFHHW';
@@ -30,8 +28,6 @@ export function sanitizeLocation(href: string): string {
     const value = url.searchParams.get(name);
     if (value) kept.set(name, value.slice(0, KEPT_VALUE_MAX));
   }
-  const refs = url.searchParams.getAll('ref');
-  if (refs.length === 1 && PLACEMENT_REF.test(refs[0])) kept.set('ref', refs[0]);
   const query = kept.toString();
   return `${url.origin}${url.pathname}${query ? `?${query}` : ''}`;
 }
@@ -78,5 +74,3 @@ export function gtagCommands(measurementId: string, location: string, referrer: 
     }],
   ];
 }
-
-export const PROMPT_COPY_EVENT = 'prompt_copy_succeeded';

@@ -5,7 +5,7 @@ import { siteName, siteTitle } from '../lib/chains';
 import { networkConfig, networkView } from '../lib/network';
 import { pageSalesStatus, salesPauseNotice } from '../lib/salesStatus';
 import { canonicalPageUrl, descriptionExcerpt, homeDescription, pageTitle, SOCIAL_IMAGE } from '../lib/seo';
-import { pageMeasurement } from '../lib/measurement/config';
+import { ga4MeasurementId } from '../lib/ga4/config';
 import '../styles/app.css';
 
 export interface Props {
@@ -28,7 +28,7 @@ const {
   noindex = false,
 } = Astro.props;
 // GA4 (docs/campaign-measurement.md): null when this instance loads no tag.
-const measurement = pageMeasurement(network.id);
+const ga4 = ga4MeasurementId(network.id);
 // Every page shows the sales pause banner under the header while the gateway
 // has paused sales; an unreadable or slow status shows nothing.
 const salesPause = salesPauseNotice(await pageSalesStatus(network));
@@ -93,9 +93,9 @@ const website = {
       <slot />
       <Footer network={view} />
     </div>
-    {measurement && <script type="application/json" id="daski-measurement" set:html={JSON.stringify(measurement).replace(/</g, '\\u003c')} />}
+    {ga4 && <script type="application/json" id="daski-ga4" set:html={JSON.stringify({ id: ga4 })} />}
     <script>
-      import '../lib/measurement/browser.ts';
+      import '../lib/ga4/browser.ts';
     </script>
   </body>
 </html>

@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { analyticsOptOut, gtagCommands, sanitizeLocation, sanitizeReferrer } from '../src/lib/measurement/ga.ts';
-import { resolveGa4MeasurementId } from '../src/lib/measurement/config.ts';
+import { analyticsOptOut, gtagCommands, sanitizeLocation, sanitizeReferrer } from '../src/lib/ga4/tag.ts';
+import { resolveGa4MeasurementId } from '../src/lib/ga4/config.ts';
 
 test('GA4 receives a sanitized location and referrer origin, with advertising off', () => {
   assert.equal(
-    sanitizeLocation('https://daski.io/service/0xab?utm_source=reddit&ref=paid-offer-a&daski_qa=secret&email=a%40b.c#x'),
-    'https://daski.io/service/0xab?utm_source=reddit&ref=paid-offer-a');
-  assert.equal(sanitizeLocation('https://daski.io/?ref=a&ref=b'), 'https://daski.io/');
-  assert.equal(sanitizeLocation('https://daski.io/?ref=Bad!'), 'https://daski.io/');
+    sanitizeLocation('https://daski.io/service/0xab?utm_source=reddit&utm_medium=paid_social&ref=x&email=a%40b.c#x'),
+    'https://daski.io/service/0xab?utm_source=reddit&utm_medium=paid_social');
   assert.equal(sanitizeLocation(`https://daski.io/?utm_content=${'x'.repeat(300)}`).length, 'https://daski.io/?utm_content='.length + 100);
   assert.equal(sanitizeLocation('not a url'), '');
   assert.equal(sanitizeReferrer('https://www.reddit.com/r/x/comments/abc?share=1'), 'https://www.reddit.com/');
