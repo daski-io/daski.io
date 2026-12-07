@@ -66,6 +66,8 @@ export function gtagCommands(measurementId: string, location: string, referrer: 
       ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted',
     }],
     ['consent', 'default', { analytics_storage: 'denied', region: CONSENT_REQUIRED_REGIONS }],
+    // Set for every later event (prompt_copy_succeeded, enhanced measurement), not only the page view.
+    ['set', { page_location: location, page_referrer: referrer }],
     ['js', new Date()],
     ['config', measurementId, {
       page_location: location,

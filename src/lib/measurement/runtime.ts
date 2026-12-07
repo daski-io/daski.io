@@ -3,7 +3,8 @@
 //
 // Nothing here waits on the database while rendering a page: the switch is
 // read in the background every 20 seconds, and a page uses the last value
-// read (on by default until the first read).
+// read. Until it is first read (a start, or a database unreachable since the
+// start) measurement counts as off, so a switch set to off stays off.
 import pg from 'pg';
 import { networkConfig } from '../network.ts';
 import { resolveMeasurementConfig, type MeasurementConfig } from './config.ts';
@@ -25,7 +26,8 @@ export class MeasurementRuntime {
   readonly config: MeasurementConfig;
   readonly pool: pg.Pool | null;
   private ready: Promise<void> | null = null;
-  private enabled = true;
+  /** The switch as last read; null until the first read. */
+  private enabled: boolean | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(config: MeasurementConfig, pool?: pg.Pool | null) {
@@ -53,9 +55,14 @@ export class MeasurementRuntime {
     return this.pool;
   }
 
-  /** First-party collection: configured and not switched off. */
+  /** First-party collection: configured and read as on. */
   get collecting(): boolean {
-    return this.pool !== null && this.enabled;
+    return this.pool !== null && this.enabled === true;
+  }
+
+  /** Configured, but the switch has not been read yet. */
+  get switchUnknown(): boolean {
+    return this.pool !== null && this.enabled === null;
   }
 
   /** Reads the switch and records a covered minute while collecting. Exported for tests. */
@@ -93,14 +100,14 @@ export class MeasurementRuntime {
     await this.pool?.end();
   }
 
-  /** What a page tells the browser runtime. GA4 follows the switch too while a database is configured. */
+  /** What a page tells the browser runtime. While a database is configured, GA4 follows the switch too. */
   page(surface: Surface | null, service: string | null): PageMeasurement {
     this.start();
     return {
       collect: this.collecting,
       surface,
       service: surface === 'service' ? service : null,
-      ga: this.enabled ? this.config.ga4MeasurementId : null,
+      ga: this.pool === null || this.enabled === true ? this.config.ga4MeasurementId : null,
     };
   }
 }

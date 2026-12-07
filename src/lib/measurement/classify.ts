@@ -8,7 +8,7 @@ import type { TrafficClass } from './schema.ts';
 const AUTOMATED_AGENT = new RegExp([
   // In-app browsers (LinkedIn, Snapchat, Telegram, DuckDuckGo, Yandex and
   // others) are people, so only the crawler and fetcher tokens are matched.
-  'bot\\b', 'bot/', 'crawl', 'spider', 'slurp', 'preview', 'headless', 'lighthouse', 'pagespeed',
+  '(?<!cu)bot\\b', 'bot/', 'crawl', 'spider', 'slurp', 'preview', 'headless', 'lighthouse', 'pagespeed',
   'facebookexternalhit', 'embedly', 'quora link', 'vkshare', 'whatsapp/', 'phantomjs', 'puppeteer', 'playwright',
   'selenium', 'python', 'curl/', 'wget', 'httpclient', 'okhttp', 'go-http', 'java/', 'node-fetch', 'undici',
   'axios', 'uptime', 'pingdom', 'statuscake',

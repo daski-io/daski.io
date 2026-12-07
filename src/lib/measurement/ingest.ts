@@ -19,15 +19,15 @@ export interface Resolution {
 }
 
 /**
- * A registered reference that was not retired when the event arrived is the
+ * A registered reference that was not retired when the event was observed is the
  * attribution, whatever UTM tags came with it; differing tags are flagged.
  * An invalid, unregistered or retired reference is unknown. UTM tags alone
  * keep a bounded source label and no placement. No tags is direct.
  */
-export function resolveEntry(entry: Entry, placement: Placement | undefined, receivedAt: Date): Resolution {
+export function resolveEntry(entry: Entry, placement: Placement | undefined | null, observedAt: Date): Resolution {
   if (entry.refInvalid) return { sourceClass: 'unknown', placementRef: null, utmLabel: null, utmMismatch: false };
   if (entry.ref !== null) {
-    if (!placement || (placement.retiredAt !== null && new Date(placement.retiredAt) <= receivedAt)) {
+    if (!placement || (placement.retiredAt !== null && new Date(placement.retiredAt) <= observedAt)) {
       return { sourceClass: 'unknown', placementRef: null, utmLabel: null, utmMismatch: false };
     }
     const supplied = entry.utm ?? {};
@@ -59,7 +59,7 @@ export function storedEvents(batch: WireBatch, context: IngestContext): StoredEv
   for (const event of batch.events) {
     const observed = correctedObservation(event.at, batch.sentAt, received);
     if (received - observed > MAX_EVENT_AGE_MS) continue;
-    const resolution = resolveEntry(event.entry, event.entry.ref ? context.placements.get(event.entry.ref) : undefined, context.receivedAt);
+    const resolution = resolveEntry(event.entry, event.entry.ref ? context.placements.get(event.entry.ref) : undefined, new Date(observed));
     const { traffic, qaLabel } = trafficClass(
       { qa: event.qa, automated: event.automated, userAgent: context.userAgent }, context.adminToken, context.receivedAt);
     stored.push({

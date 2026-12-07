@@ -50,6 +50,10 @@ The mainnet site uses the production property by default.
 `GA4_MEASUREMENT_ID` names another property or turns the tag `off`; the
 testnet site loads GA4 only when it names a property.
 
+Run GA4 checks (Realtime, DebugView) from outside the EEA, the United
+Kingdom and Switzerland: there the tag sends cookieless pings, which those
+views do not show.
+
 ## Placement registry
 
 Each test variant (arm) gets one stable, opaque reference per placement,
@@ -105,13 +109,15 @@ direct.
 - **Visit.** A random identifier in the tab's `sessionStorage`. One
   `landing_view` when a supported page (home, agents or a service page)
   renders visibly; prerendered pages wait for activation. Reload,
-  back/forward and ordinary same-tab navigation keep the visit and its arm;
-  other pages keep it alive without landing. A fresh campaign entry (a
-  tagged URL reached by an ordinary navigation) starts a new visit with its
-  reference, even during the previous one. After 30 minutes without a page
-  or a copy, the next one starts a new visit: from its tags when it is a
-  fresh campaign entry, otherwise direct. A fresh tab starts from its own
-  URL: tagged or direct.
+  back/forward and following one of the site's own links in the same tab
+  keep the visit and its arm; other pages keep it alive without landing.
+  An entry from outside the site starts a new visit from its URL, even during
+  the previous one: a tagged link with its reference, an untagged arrival
+  (another site's link, a typed URL, a bookmark) as direct. A navigation is
+  the site's own when its referrer is the site or it follows a same-origin
+  link clicked in the tab moments before. After 30 minutes without a page or
+  a copy, the next one starts a new visit: from its URL when it is an entry
+  from outside, otherwise direct. A fresh tab starts from its own URL.
 - **Successful copy.** One `prompt_copy_succeeded` after the Copy button's
   clipboard write resolves, in the visit live at that moment. A denied or
   failed write records nothing. A second deliberate copy is a second copy
@@ -119,9 +125,10 @@ direct.
   prompt copied from a post, a guide request, a link preview, an ad click)
   are not website copies.
 - **Delivery.** Events queue in `sessionStorage` and go to
-  `POST /measurement/v1/events` with a stable event ID, so retries, reloads
-  and beacons on leaving a page store each observation once. 429 and 5xx are
-  retried; the queue survives page loads for 24 hours. The collector corrects
+  `POST /measurement/v1/events` in batches under 12 KiB (the collector
+  takes 16 KiB) with a stable event ID, so retries, reloads and the beacon
+  sent when the page is hidden or left store each observation once. 429 and
+  5xx are retried; the queue survives page loads for 24 hours. The collector corrects
   the browser's clock skew and drops observations more than 48 hours old.
   Landing and copy may arrive in any order: a visit converts once both are
   stored, and a copy without its landing is reported as unmatched.
@@ -139,9 +146,10 @@ curl -sS -X POST "$SITE/measurement/v1/qa-tokens" -H "authorization: Bearer $MEA
 ```
 
 Open the placement's link with `&daski_qa=<token>` in a fresh tab. Every
-event of that tab's visits counts under `qa` with the label; an expired or
-altered token still counts as QA, labeled `unverified`, never as a customer.
-GA4 does not receive the token.
+event of that tab's visits counts under `qa` with the label, for as long as
+the tab lives; an expired, altered or malformed token still counts as QA,
+labeled `unverified`, never as a customer. `qaLabel=<label>` in the report
+counts one session label only. GA4 does not receive the token.
 
 ## Report
 
@@ -151,8 +159,8 @@ curl -sS "$SITE/measurement/v1/report?from=2026-12-07T00:00:00Z&to=2026-12-08T00
 ```
 
 An exact half-open UTC interval, at most 366 days, optionally filtered by
-`experiment`, `arm`, `placement`, `ref` and `traffic` (`customer`, `qa`,
-`automated`). Visits are grouped by their landing time; every later copy of
+`experiment`, `arm`, `placement`, `ref`, `traffic` (`customer`, `qa`,
+`automated`) and `qaLabel`. Visits are grouped by their landing time; every later copy of
 a visit counts in that visit's cohort. One row per registered placement
 matching the filters (zeros when unobserved), and, without a registry filter,
 rows for direct, unknown and each UTM-only source label. For each traffic
@@ -161,12 +169,15 @@ class a row gives `visits`, `convertedVisits`, `copyActions`,
 
 `dataCutoff` is the read time: events received later, including late
 retries and copies of still-open visits, are added by a later read.
+Coverage is checked over the interval and the 30 minutes after it, when its
+visits' copies most often arrive, up to the cutoff (`checkedThrough`).
 `coverage.status` is:
 
-- `complete`: the collector recorded every minute of the interval, no
-  unavailable interval overlaps it, and its visits have settled (30 minutes
-  after its end);
-- `provisional`: covered so far, but its visits can still copy;
+- `complete`: the collector recorded every minute of that window, with no
+  collector error and no unavailable interval, and the window has passed. A
+  visit that stays active longer, or a browser retrying queued events for up
+  to a day, can still add to it;
+- `provisional`: covered so far, but the window has not passed;
 - `incomplete`: a minute without collector coverage, a minute in which the
   collector failed to store a batch (`collectorErrorMinutes`, even when
   browser retries later recovered every event), or an unavailable interval.
@@ -195,7 +206,9 @@ curl -sS -X PUT "$SITE/measurement/v1/switch" -H "authorization: Bearer $MEASURE
 Every instance stops collecting and stops loading GA4 within about 20
 seconds, without a deploy. Browsing, the Copy button, MCP and checkout do not
 depend on measurement in either state. Minutes while it is off are
-uncovered. Unsetting `MEASUREMENT_DATABASE_URL` also turns first-party
+uncovered. A process that has not read the switch yet (just started, or its
+database unreachable since it started) neither collects nor loads GA4, and
+its collector asks browsers to retry, so a switch set to off stays off. Unsetting `MEASUREMENT_DATABASE_URL` also turns first-party
 measurement off; `GA4_MEASUREMENT_ID=off` turns GA4 off.
 
 ## What is stored
@@ -207,7 +220,8 @@ the UTM mismatch flag, traffic class and QA label. No URL, free-text UTM
 value, referrer, prompt text, clipboard content, wallet address, email, IP
 address, user agent or device fingerprint is stored. Visit and event IDs are
 never in a URL or the copied prompt. The collector accepts same-origin
-requests only and limits each client to 120 events a minute.
+requests only and limits each client to 120 events a minute, keyed on the
+address Cloudflare names; requests that bypass the edge share one limit.
 
 ## Known limits
 
@@ -215,6 +229,8 @@ requests only and limits each client to 120 events a minute.
   rather than counted once per page. Blocked requests (content blockers) are
   not measured. Neither is visible as uncovered minutes.
 - A duplicated tab copies `sessionStorage` and continues the same visit.
+- A same-tab navigation made by script, without a referrer or a clicked
+  link, counts as an entry from outside and starts a direct visit.
 - The collector is a public endpoint, like any web analytics: a determined
   client can send events. The same-origin check and the per-client limit
   bound it; the report shows counts per traffic class.

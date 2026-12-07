@@ -113,7 +113,25 @@ export interface WireBatch {
 }
 
 export const MAX_BATCH_EVENTS = 20;
+/** The collector's body limit. */
 export const MAX_BATCH_BYTES = 16 * 1024;
+/** What the browser puts in one batch, leaving room under the limit. One event is at most about 3 KiB. */
+export const TARGET_BATCH_BYTES = 12 * 1024;
+
+/** The first batch to send: as many queued events as fit in TARGET_BATCH_BYTES (at least one) and MAX_BATCH_EVENTS. */
+export function firstBatch(events: WireEvent[], sentAt: number): WireEvent[] {
+  const encoder = new TextEncoder();
+  const envelope = encoder.encode(JSON.stringify({ v: SCHEMA_VERSION, sentAt, events: [] })).byteLength;
+  let size = envelope;
+  const batch: WireEvent[] = [];
+  for (const event of events) {
+    const bytes = encoder.encode(JSON.stringify(event)).byteLength + 1;
+    if (batch.length > 0 && (size + bytes > TARGET_BATCH_BYTES || batch.length >= MAX_BATCH_EVENTS)) break;
+    batch.push(event);
+    size += bytes;
+  }
+  return batch;
+}
 
 const QA_TOKEN = /^[a-z0-9-]{1,40}\.[0-9]{10}\.[A-Za-z0-9_-]{43}$/;
 /** Sent for a QA marker that is not a well-formed token: still QA, never a customer. */

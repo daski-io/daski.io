@@ -2,15 +2,22 @@
 // how the browser reached the page. The browser runtime (browser.ts) stores the
 // result in the tab's sessionStorage.
 //
-// - A fresh campaign entry (a tagged URL reached by an ordinary navigation)
-//   starts a new visit with its own entry, even during a live visit.
-// - Reload, back/forward and an untagged same-tab navigation keep a live visit.
+// - An entry from outside the site (a link from another site, a typed URL, a
+//   bookmark) starts a new visit from its URL, even during a live visit:
+//   with its reference when tagged, otherwise direct.
+// - Reload, back/forward and a same-tab navigation from one of the site's
+//   own pages keep a live visit and its arm.
 // - After 30 minutes without activity the next activity starts a new visit:
-//   from its entry when that is a fresh campaign entry, otherwise direct.
-// - A tab with no stored visit starts one from its entry.
+//   from its URL when it is an entry from outside, otherwise direct.
+// - A tab with no stored visit starts one from its URL.
+// - A QA marker stays with the tab until another entry brings a new one.
 import { isTagged, UNTAGGED, VISIT_TIMEOUT_MS, type Entry, type EventKind, type Surface, type WireEvent } from './schema.ts';
 
-export type NavigationKind = 'navigate' | 'reload' | 'back_forward' | 'prerender' | 'activity';
+/**
+ * navigate: an entry from outside the site. internal: a navigation from one of
+ * the site's pages in the same tab. activity: a copy on the current page.
+ */
+export type NavigationKind = 'navigate' | 'internal' | 'reload' | 'back_forward' | 'activity';
 
 export interface VisitState {
   id: string;
@@ -45,21 +52,21 @@ export function resolveVisit(
   now: number,
   newId: () => string,
 ): VisitDecision {
-  const freshEntry = kind === 'navigate' && (isTagged(entry) || qa !== null);
-  if (isLive(previous, now) && !freshEntry) {
+  // An internal link never carries tags; one that does is treated as an entry.
+  const entering = kind === 'navigate' || (kind === 'internal' && (isTagged(entry) || qa !== null));
+  if (isLive(previous, now) && !entering) {
     return { state: { ...previous, lastActivity: now }, started: false };
   }
-  // A tab without a stored visit is a fresh entry whatever the navigation kind
-  // (a restored session, an opened link), except an activity on a page whose
-  // visit expired, which is never an entry.
-  const fromEntry = freshEntry || (previous === null && kind !== 'activity');
+  // A tab without a stored visit starts from its URL whatever the navigation
+  // kind (a restored session, an opened link), except an activity on a page
+  // whose visit expired, which is never an entry.
+  const fromEntry = entering || (previous === null && kind !== 'activity');
   return {
     state: {
       id: newId(),
       lastActivity: now,
       entry: fromEntry ? entry : UNTAGGED,
-      // A QA session stays labeled across its expired visits in the same tab.
-      qa: fromEntry ? qa : previous?.qa ?? null,
+      qa: (fromEntry ? qa : null) ?? previous?.qa ?? null,
       landed: false,
     },
     started: true,

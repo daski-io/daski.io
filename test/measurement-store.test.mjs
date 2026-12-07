@@ -124,8 +124,12 @@ class Browser {
     return response.status;
   }
 
-  /** Opens path?search in the tab, reached by kind; returns the collector status. */
-  async open(tab, path, search = '', kind = 'navigate') {
+  /**
+   * Opens path?search in the tab, reached by kind: a tagged or QA URL defaults
+   * to an entry from outside ("navigate"), anything else to a link followed
+   * from the site ("internal"). Returns the collector status.
+   */
+  async open(tab, path, search = '', kind = mod.schema.isTagged(mod.schema.entryFromSearch(search)) || search.includes('daski_qa') ? 'navigate' : 'internal') {
     const qa = mod.schema.qaFromSearch(search);
     return this.deliver(this.tracker(tab, path).rendered(mod.schema.entryFromSearch(search), qa, kind));
   }
@@ -231,6 +235,10 @@ test('fixture 1: four registered arms, two labeled QA sessions each, read out at
       { visits: 0, convertedVisits: 0, copyActions: 0 });
   assert.deepEqual(qaTotals, { visits: 8, convertedVisits: 4, copyActions: 4 });
   // Organic and paid rows are independently queryable.
+  // A QA readout can select one session label; an unverified marker is a separate label.
+  const labeled = await report({ ref: 'paid-offer-a', qaLabel: 'release-fixture-1' });
+  assert.deepEqual(counts(labeled.rows[0].traffic.qa), { visits: 2, convertedVisits: 1, copyActions: 1 });
+  assert.equal((await report({ ref: 'paid-offer-a', qaLabel: 'unverified' })).rows[0].traffic.qa.visits, 0);
   const paidA = await report({ ref: 'paid-offer-a', traffic: 'qa' });
   assert.deepEqual(paidA.rows.map(item => item.ref), ['paid-offer-a']);
   assert.deepEqual(Object.keys(paidA.rows[0].traffic), ['qa']);
@@ -272,6 +280,11 @@ test('fixture 2: reloads, internal links, repeated copies, a new arm, the 30-min
   // A valid reference without UTM tags is attributed; conflicting tags keep the registration and are flagged.
   await browser.open(browser.tab(), '/', `?ref=fx2-c&daski_qa=${token}`);
   await browser.open(browser.tab(), '/', `?ref=fx2-c&utm_medium=paid_social&daski_qa=${token}`);
+  // An untagged return from outside the site within 30 minutes is a new direct visit, not the earlier arm.
+  const back = browser.tab();
+  await browser.open(back, destination, `${linkFor(fx[2])}&daski_qa=${token}`);
+  await browser.open(back, '/', '', 'navigate');
+  await browser.copy(back, '/');
   // A direct legacy prompt: an untagged visitor copies the plain prompt.
   const legacy = browser.tab();
   await browser.open(legacy, '/agents', `?daski_qa=${token}`);
@@ -280,15 +293,15 @@ test('fixture 2: reloads, internal links, repeated copies, a new arm, the 30-min
   const result = await report({ traffic: 'qa' });
   assert.deepEqual(counts(row(result, 'fx2-a').traffic.qa), { visits: 1, convertedVisits: 1, copyActions: 2 });
   assert.deepEqual(counts(row(result, 'fx2-b').traffic.qa), { visits: 1, convertedVisits: 1, copyActions: 1 });
-  assert.deepEqual(counts(row(result, 'fx2-c').traffic.qa), { visits: 2, convertedVisits: 0, copyActions: 0 });
+  assert.deepEqual(counts(row(result, 'fx2-c').traffic.qa), { visits: 3, convertedVisits: 0, copyActions: 0 });
   assert.equal(row(result, 'fx2-c').traffic.qa.utmMismatchVisits, 1);
   const delta = source => {
     const after = sourceRow(result, source).traffic.qa;
     const earlier = sourceRow(before, source).traffic.qa;
     return { visits: after.visits - earlier.visits, convertedVisits: after.convertedVisits - earlier.convertedVisits, copyActions: after.copyActions - earlier.copyActions };
   };
-  // Direct: the expired visit, the fresh untagged tab and the legacy prompt visit (which copied once).
-  assert.deepEqual(delta('direct'), { visits: 3, convertedVisits: 1, copyActions: 1 });
+  // Direct: the expired visit, the fresh untagged tab, the outside return (which copied once) and the legacy prompt visit (which copied once).
+  assert.deepEqual(delta('direct'), { visits: 4, convertedVisits: 2, copyActions: 2 });
   assert.deepEqual(delta('unknown'), { visits: 3, convertedVisits: 0, copyActions: 0 });
 });
 
@@ -309,6 +322,8 @@ test('fixture 3: out-of-order and retried delivery converge once; a collector er
   const { MeasurementRuntime, measurementRuntime, useMeasurementRuntime } = mod.runtime;
   const healthy = measurementRuntime();
   const broken = new MeasurementRuntime({ ...healthy.config, databaseUrl: 'postgres://nobody@127.0.0.1:1/none' });
+  // A process that read the switch as on before its database stopped answering.
+  broken.setEnabled(true);
   useMeasurementRuntime(broken);
   try {
     assert.equal(await browser.deliver(landing), 503);
@@ -356,7 +371,14 @@ test('fixture 3: out-of-order and retried delivery converge once; a collector er
   assert.equal(marked.coverage.unavailable[0].reason, 'fixture outage');
 });
 
-test('the switch turns collection and GA4 off without touching pages, and back on', { skip }, async () => {
+test('the switch fails closed until read, turns collection and GA4 off without touching pages, and back on', { skip }, async () => {
+  // A process that has not read the switch yet neither collects nor loads GA4, and asks browsers to retry.
+  const fresh = new mod.runtime.MeasurementRuntime({ ...mod.runtime.measurementRuntime().config, ga4MeasurementId: 'G-TEST1234' });
+  assert.deepEqual(fresh.page('home', null), { collect: false, surface: 'home', service: null, ga: null });
+  assert.equal(fresh.switchUnknown, true);
+  await fresh.tick();
+  assert.deepEqual(fresh.page('home', null), { collect: true, surface: 'home', service: null, ga: 'G-TEST1234' });
+  await fresh.stop();
   const runtime = mod.runtime.measurementRuntime();
   assert.equal((await call(mod.toggle, { method: 'PUT', path: '/measurement/v1/switch', token: REPORT, body: { enabled: false } })).status, 401);
   assert.equal((await call(mod.toggle, { method: 'PUT', path: '/measurement/v1/switch', token: ADMIN, body: { enabled: false } })).status, 200);

@@ -15,13 +15,19 @@ const limiter = new WindowLimiter(120, 60_000);
 
 /**
  * The first-party collector. 204 means the batch is done: stored, already
- * stored, or deliberately dropped (measurement off, invalid events). 429 and
- * 503 ask the browser to retry the same event IDs later.
+ * stored, or deliberately dropped (measurement off or not configured, invalid
+ * events). 429 and 503 ask the browser to retry the same event IDs later,
+ * including while the switch has not been read since the process started.
  */
 export const ALL: APIRoute = async ({ request, clientAddress }) => {
   if (request.method !== 'POST') return empty(405, { allow: 'POST' });
   if (!isSameOriginRequest(request)) return empty(403);
   const runtime = measurementRuntime();
+  runtime.start();
+  if (runtime.switchUnknown) {
+    await request.body?.cancel().catch(() => undefined);
+    return empty(503, { 'retry-after': '5' });
+  }
   if (!runtime.collecting) {
     await request.body?.cancel().catch(() => undefined);
     return empty(204);

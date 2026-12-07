@@ -60,16 +60,23 @@ export async function readJson(request: Request, maxBytes: number): Promise<{ va
   }
 }
 
-/** The client a collector request came from: Cloudflare's CF-Connecting-IP behind the edge, else the socket peer. */
-export function collectorClient(request: Request, socketAddress: string | undefined, edgeSecret: string | null): string {
+/**
+ * The rate-limit key of a collector request, decided like MCP admission.
+ * Behind the edge (EDGE_SECRET configured) it is the address Cloudflare names;
+ * a request without the edge's secret (one that bypassed Cloudflare) shares a
+ * single bucket, because any address it carries is the sender's own claim.
+ * Without a configured edge (a local run) it is Astro's client address.
+ */
+export function collectorClient(request: Request, clientAddress: string | undefined, edgeSecret: string | null): string {
   if (edgeSecret) {
     const presented = Buffer.from(request.headers.get(EDGE_SECRET_HEADER) ?? '');
     const expected = Buffer.from(edgeSecret);
     if (presented.length === expected.length && timingSafeEqual(presented, expected)) {
       return normalizeAddress(request.headers.get(EDGE_CLIENT_HEADER)) || 'edge';
     }
+    return 'without-edge';
   }
-  return normalizeAddress(socketAddress) || 'unknown';
+  return normalizeAddress(clientAddress) || 'unknown';
 }
 
 /** A fixed-window limit per client, in memory. */

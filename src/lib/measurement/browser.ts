@@ -11,7 +11,7 @@ import {
   analyticsOptOut, gtagCommands, PROMPT_COPY_EVENT, sanitizeLocation, sanitizeReferrer,
 } from './ga.ts';
 import {
-  entryFromSearch, qaFromSearch, SCHEMA_VERSION, UNTAGGED, MAX_BATCH_EVENTS,
+  entryFromSearch, firstBatch, qaFromSearch, SCHEMA_VERSION, UNTAGGED,
   type PageMeasurement, type WireBatch, type WireEvent,
 } from './schema.ts';
 import { VisitTracker, type NavigationKind } from './visit.ts';
@@ -19,6 +19,9 @@ import { VisitTracker, type NavigationKind } from './visit.ts';
 export const PROMPT_COPY_DOM_EVENT = 'daski:prompt-copy';
 export const COLLECTOR_PATH = '/measurement/v1/events';
 const QUEUE_KEY = 'daski.measurement.queue';
+/** Set when a same-origin link is followed, so the next page knows it was reached from the site. */
+const INTERNAL_KEY = 'daski.measurement.internal';
+const INTERNAL_WINDOW_MS = 30_000;
 const QUEUE_MAX = 50;
 const QUEUE_MAX_AGE_MS = 24 * 60 * 60_000;
 const RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000, 60_000];
@@ -50,7 +53,21 @@ function sessionStore(): Storage | null {
   }
 }
 
-function navigationKind(): NavigationKind {
+/**
+ * How the page was reached. An ordinary navigation is internal when it came
+ * from one of the site's pages: a same-origin referrer, or a same-origin link
+ * followed in this tab moments ago (which also covers a referrer policy that
+ * sends none). Anything else is an entry from outside.
+ */
+function navigationKind(store: Storage): NavigationKind {
+  let followed = false;
+  try {
+    const at = Number(store.getItem(INTERNAL_KEY));
+    store.removeItem(INTERNAL_KEY);
+    followed = Number.isFinite(at) && Math.abs(Date.now() - at) < INTERNAL_WINDOW_MS;
+  } catch {
+    // Without the marker the referrer decides.
+  }
   try {
     const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
     const type = entry?.type as string | undefined;
@@ -58,7 +75,28 @@ function navigationKind(): NavigationKind {
   } catch {
     // An older browser without navigation timing: an ordinary navigation.
   }
-  return 'navigate';
+  let sameOrigin = false;
+  try {
+    sameOrigin = document.referrer !== '' && new URL(document.referrer).origin === location.origin;
+  } catch {
+    // An unreadable referrer is not the site.
+  }
+  return followed || sameOrigin ? 'internal' : 'navigate';
+}
+
+/** Marks a followed same-origin link (in this tab) so the next page counts as internal. */
+function markInternalLinks(store: Storage): void {
+  document.addEventListener('click', event => {
+    try {
+      const anchor = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!anchor || (anchor.target && anchor.target !== '_self') || anchor.hasAttribute('download')) return;
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (new URL(anchor.href, location.href).origin !== location.origin) return;
+      store.setItem(INTERNAL_KEY, String(Date.now()));
+    } catch {
+      // Measurement only.
+    }
+  }, { capture: true });
 }
 
 function randomId(): string {
@@ -120,6 +158,8 @@ class Collector {
   private retry = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private sending = false;
+  /** A flush was asked for while a batch was in flight. */
+  private again = false;
   private readonly store: Storage;
 
   constructor(store: Storage) {
@@ -149,22 +189,29 @@ class Collector {
     this.write([...this.read(), { event, queuedAt: Date.now() }]);
   }
 
-  private body(events: WireEvent[]): string {
-    const batch: WireBatch = { v: SCHEMA_VERSION, sentAt: Date.now(), events };
+  /** The next batch, sized to stay under the collector's body limit. */
+  private next(): string | null {
+    const queue = this.read();
+    if (queue.length === 0) return null;
+    const sentAt = Date.now();
+    const batch: WireBatch = { v: SCHEMA_VERSION, sentAt, events: firstBatch(queue.map(item => item.event), sentAt) };
     return JSON.stringify(batch);
   }
 
   flush(): void {
-    if (this.sending) return;
-    const queue = this.read();
-    if (queue.length === 0) return;
-    const events = queue.slice(0, MAX_BATCH_EVENTS).map(item => item.event);
+    if (this.sending) {
+      this.again = true;
+      return;
+    }
+    const body = this.next();
+    if (body === null) return;
+    const events = (JSON.parse(body) as WireBatch).events;
     this.sending = true;
     let progressed = false;
     fetch(COLLECTOR_PATH, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: this.body(events),
+      body,
       mode: 'same-origin',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
@@ -175,7 +222,9 @@ class Collector {
       if (response.status === 429 || response.status >= 500) throw new Error(String(response.status));
       const sent = new Set(events.map(event => event.id));
       this.write(this.read().filter(item => !sent.has(item.event.id)));
-      progressed = this.read().length < queue.length;
+      // Progress means the sent events left the queue; a store that refuses
+      // writes keeps them, and then nothing is sent again from here.
+      progressed = !this.read().some(item => sent.has(item.event.id));
       this.retry = 0;
     }).catch(() => {
       // Up to RETRY_LIMIT attempts on this page; the next page starts again.
@@ -188,17 +237,24 @@ class Collector {
       }, delay);
     }).finally(() => {
       this.sending = false;
-      if (progressed && this.read().length > 0) this.flush();
+      const asked = this.again;
+      this.again = false;
+      // After a success, send whatever is left, including events added while
+      // this batch was in flight. After a failure the retry timer does.
+      if ((progressed || asked) && this.retry === 0 && this.timer === null && this.read().length > 0) this.flush();
     });
   }
 
-  /** On leaving the page: hand what is queued to the browser. It stays queued; the next page resends, and the IDs make that harmless. */
+  /**
+   * On hiding or leaving the page (switching to the agent app after a copy):
+   * hand the next batch to the browser. It stays queued; the next page
+   * resends it, and the event IDs make that harmless.
+   */
   beacon(): void {
     try {
-      const queue = this.read();
-      if (queue.length === 0 || typeof navigator.sendBeacon !== 'function') return;
-      const blob = new Blob([this.body(queue.slice(0, MAX_BATCH_EVENTS).map(item => item.event))], { type: 'application/json' });
-      navigator.sendBeacon(COLLECTOR_PATH, blob);
+      const body = this.next();
+      if (body === null || typeof navigator.sendBeacon !== 'function') return;
+      navigator.sendBeacon(COLLECTOR_PATH, new Blob([body], { type: 'application/json' }));
     } catch {
       // Nothing to do: the queue is resent from the next page.
     }
@@ -226,7 +282,8 @@ function start(): void {
   if (tracker) {
     const entry = entryFromSearch(location.search);
     const qa = qaFromSearch(location.search);
-    const kind = navigationKind();
+    const kind = navigationKind(store!);
+    markInternalLinks(store!);
     whenVisible(() => {
       try {
         deliver(tracker.rendered(entry, qa, kind));
@@ -244,6 +301,9 @@ function start(): void {
       }
     });
     window.addEventListener('pagehide', () => collector!.beacon());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') collector!.beacon();
+    });
   }
 
   window.addEventListener(PROMPT_COPY_DOM_EVENT, () => {

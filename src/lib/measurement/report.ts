@@ -5,6 +5,7 @@
 //
 //   visit_to_copy_rate = distinct converted eligible visits / distinct eligible landing visits
 import type pg from 'pg';
+import { isQaLabel } from './classify.ts';
 import { VISIT_TIMEOUT_MS, TRAFFIC_CLASSES, type SourceClass, type TrafficClass } from './schema.ts';
 import { listPlacements, type Placement } from './store.ts';
 
@@ -16,6 +17,8 @@ export interface ReportQuery {
   placement?: string;
   ref?: string;
   traffic?: TrafficClass;
+  /** One QA session label (or "unverified"): only that QA traffic is counted. */
+  qaLabel?: string;
 }
 
 export const MAX_REPORT_SPAN_MS = 366 * 24 * 60 * 60_000;
@@ -24,7 +27,7 @@ const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?Z$/;
 
 /** Parses report parameters; returns an error message for anything not exact. */
 export function parseReportQuery(params: URLSearchParams): ReportQuery | string {
-  const allowed = new Set(['from', 'to', 'experiment', 'arm', 'placement', 'ref', 'traffic']);
+  const allowed = new Set(['from', 'to', 'experiment', 'arm', 'placement', 'ref', 'traffic', 'qaLabel']);
   for (const key of params.keys()) {
     if (!allowed.has(key)) return `unknown parameter ${key}`;
     if (params.getAll(key).length > 1) return `parameter ${key} is repeated`;
@@ -50,6 +53,13 @@ export function parseReportQuery(params: URLSearchParams): ReportQuery | string 
     if (!(TRAFFIC_CLASSES as readonly string[]).includes(traffic)) return `traffic must be one of ${TRAFFIC_CLASSES.join(', ')}`;
     query.traffic = traffic as TrafficClass;
   }
+  const qaLabel = params.get('qaLabel');
+  if (qaLabel !== null) {
+    if (!isQaLabel(qaLabel)) return 'qaLabel must be a QA session label';
+    if (query.traffic !== undefined && query.traffic !== 'qa') return 'qaLabel selects QA traffic only';
+    query.traffic = 'qa';
+    query.qaLabel = qaLabel;
+  }
   return query;
 }
 
@@ -72,8 +82,11 @@ export type CoverageStatus = 'complete' | 'provisional' | 'incomplete';
 
 export interface Coverage {
   /**
-   * complete: the collector recorded every minute of the interval and no
-   * unavailable interval overlaps it, and its visits have settled.
+   * The coverage window: the interval plus the 30 minutes after it, in which
+   * its visits' copies most often arrive, up to the data cutoff.
+   *
+   * complete: the collector recorded every minute of the window, with no
+   * collector error and no unavailable interval, and the window has passed.
    * provisional: covered so far, but visits that landed in it can still copy.
    * incomplete: a minute without collector coverage or with a collector
    * error, or an unavailable interval; rates are null.
@@ -81,6 +94,8 @@ export interface Coverage {
   status: CoverageStatus;
   /** The first minute the collector ever covered, or null. */
   firstCoveredAt: string | null;
+  /** End of the coverage window checked: the interval's end plus 30 minutes, or the data cutoff if earlier. */
+  checkedThrough: string;
   /** Minutes of the elapsed interval with no collector coverage. */
   uncoveredMinutes: number;
   /** Minutes of the interval in which the collector failed to store a batch. */
@@ -238,12 +253,14 @@ export async function buildReport(pool: pg.Pool, query: ReportQuery): Promise<Re
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     await client.query(`SET LOCAL statement_timeout = '30s'`);
     const cutoff = (await client.query<{ now: Date }>('SELECT now() AS now')).rows[0].now;
-    const params = [query.from, query.to, cutoff];
+    const params = [query.from, query.to, cutoff, query.qaLabel ?? null];
+    const windowEnd = new Date(Math.min(query.to.getTime() + VISIT_TIMEOUT_MS, cutoff.getTime()));
     const counted = await client.query<LineRow>(`
       WITH cohort AS (
         SELECT DISTINCT ON (visit_id) visit_id, source_class, placement_ref, utm_label, traffic_class, utm_mismatch
         FROM measurement_events
         WHERE kind = 'landing_view' AND observed_at >= $1 AND observed_at < $2 AND received_at <= $3
+          AND ($4::text IS NULL OR qa_label = $4)
         ORDER BY visit_id, observed_at, event_id
       ),
       copies AS (
@@ -263,24 +280,29 @@ export async function buildReport(pool: pg.Pool, query: ReportQuery): Promise<Re
                0 AS visits, 0 AS converted, 0 AS copies, 0 AS mismatches, count(*) AS unmatched
         FROM measurement_events e
         WHERE e.kind = 'prompt_copy_succeeded' AND e.observed_at >= $1 AND e.observed_at < $2 AND e.received_at <= $3
+          AND ($4::text IS NULL OR e.qa_label = $4)
           AND NOT EXISTS (
             SELECT 1 FROM measurement_events l
             WHERE l.visit_id = e.visit_id AND l.kind = 'landing_view' AND l.received_at <= $3)
         GROUP BY 1, 2, 3, 4
       )
       SELECT * FROM cohort_lines UNION ALL SELECT * FROM unmatched_lines`, params);
+    // Elapsed minutes of the window ([from, window end), the current minute
+    // excluded) must each have a heartbeat; error minutes and unavailable
+    // intervals anywhere in it count.
+    const coverageParams = [query.from, windowEnd];
     const coverageRow = (await client.query<{ uncovered: string; errors: string; first: Date | null }>(`
       SELECT
         (SELECT count(*) FROM generate_series(date_trunc('minute', $1::timestamptz),
-                                              least($2::timestamptz, date_trunc('minute', $3::timestamptz)) - interval '1 minute',
+                                              date_trunc('minute', $2::timestamptz) - interval '1 minute',
                                               interval '1 minute') AS m(minute)
          WHERE NOT EXISTS (SELECT 1 FROM measurement_minutes c WHERE c.minute = m.minute)) AS uncovered,
         (SELECT count(*) FROM measurement_collector_errors e
-         WHERE e.minute >= date_trunc('minute', $1::timestamptz) AND e.minute < $2) AS errors,
-        (SELECT min(minute) FROM measurement_minutes) AS first`, params)).rows[0];
+         WHERE e.minute >= date_trunc('minute', $1::timestamptz) AND e.minute <= $2) AS errors,
+        (SELECT min(minute) FROM measurement_minutes) AS first`, coverageParams)).rows[0];
     const unavailable = (await client.query<{ starts_at: Date; ends_at: Date; reason: string }>(`
       SELECT starts_at, ends_at, reason FROM measurement_unavailable
-      WHERE starts_at < $2 AND ends_at > $1 ORDER BY starts_at, id`, [query.from, query.to])).rows;
+      WHERE starts_at < $2 AND ends_at > $1 ORDER BY starts_at, id`, [query.from, new Date(query.to.getTime() + VISIT_TIMEOUT_MS)])).rows;
     const placements = await listPlacements(client);
     await client.query('COMMIT');
 
@@ -289,6 +311,7 @@ export async function buildReport(pool: pg.Pool, query: ReportQuery): Promise<Re
     const coverage: Coverage = {
       status: coverageStatus({ uncoveredMinutes, collectorErrorMinutes, unavailableCount: unavailable.length, to: query.to, cutoff }),
       firstCoveredAt: coverageRow.first ? coverageRow.first.toISOString() : null,
+      checkedThrough: windowEnd.toISOString(),
       uncoveredMinutes,
       collectorErrorMinutes,
       unavailable: unavailable.map(row => ({ from: row.starts_at.toISOString(), to: row.ends_at.toISOString(), reason: row.reason })),

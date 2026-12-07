@@ -120,6 +120,12 @@ try {
       assert.equal((await fetch(origin + path, { headers: { authorization: 'Bearer x' } })).status, 404, path);
     }
   } else {
+    // Until the process reads the switch, measurement is off and the collector asks for a retry.
+    let config = home.config;
+    for (let i = 0; i < 50 && !config?.collect; i++) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      config = (await page('/')).config;
+    }
     assert.deepEqual((await page(servicePath)).config, { collect: true, surface: 'service', service: service.serviceId, ga: null });
     const visit = randomUUID();
     assert.equal((await collect({ v: 1, sentAt: Date.now(), events: [event('landing_view', visit), event('prompt_copy_succeeded', visit)] })).status, 204);

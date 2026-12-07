@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import {
-  correctedObservation, entryFromSearch, isPlacementRef, parseWireBatch, parseWireEvent, qaFromSearch, UNTAGGED, VISIT_TIMEOUT_MS,
+  correctedObservation, entryFromSearch, firstBatch, isPlacementRef, MAX_BATCH_BYTES, parseWireBatch, parseWireEvent, qaFromSearch,
+  UNTAGGED, VISIT_TIMEOUT_MS,
 } from '../src/lib/measurement/schema.ts';
 import { resolveVisit, VisitTracker } from '../src/lib/measurement/visit.ts';
 import { analyticsOptOut, gtagCommands, sanitizeLocation, sanitizeReferrer } from '../src/lib/measurement/ga.ts';
@@ -11,7 +12,7 @@ import { resolveEntry, storedEvents } from '../src/lib/measurement/ingest.ts';
 import { assembleReport, coverageStatus, parseReportQuery } from '../src/lib/measurement/report.ts';
 import { parsePlacementInput } from '../src/lib/measurement/registry.ts';
 import { resolveMeasurementConfig } from '../src/lib/measurement/config.ts';
-import { WindowLimiter } from '../src/lib/measurement/http.ts';
+import { collectorClient, WindowLimiter } from '../src/lib/measurement/http.ts';
 import { isSameOriginRequest } from '../src/lib/sameOrigin.ts';
 
 const SERVICE = '0x' + 'ab'.repeat(32);
@@ -35,7 +36,7 @@ test('entries keep one well-formed reference and bounded UTM values only', () =>
   for (const bad of ['', '-a', 'a-', 'A', 'a_b', 'a'.repeat(65), 'a b']) assert.ok(!isPlacementRef(bad), bad);
 });
 
-test('visit rules: fresh entries, reloads, internal links and the 30-minute boundary', () => {
+test('visit rules: entries from outside, reloads, internal links and the 30-minute boundary', () => {
   const t0 = 1_800_000_000_000;
   const first = resolveVisit(null, tagged, null, 'navigate', t0, ids);
   assert.ok(first.started);
@@ -46,9 +47,13 @@ test('visit rules: fresh entries, reloads, internal links and the 30-minute boun
     assert.equal(next.started, false, kind);
     assert.equal(next.state.id, first.state.id);
   }
-  const internal = resolveVisit(first.state, UNTAGGED, null, 'navigate', t0 + 2000, ids);
+  const internal = resolveVisit(first.state, UNTAGGED, null, 'internal', t0 + 2000, ids);
   assert.equal(internal.state.id, first.state.id);
   assert.equal(internal.state.entry.ref, 'owned-offer-a');
+  // An untagged arrival from outside the site (typed URL, bookmark, untagged link) is a direct visit, not the arm.
+  const outside = resolveVisit(internal.state, UNTAGGED, null, 'navigate', t0 + 2500, ids);
+  assert.ok(outside.started);
+  assert.deepEqual(outside.state.entry, UNTAGGED);
   // A fresh campaign entry starts a new visit even during the live one.
   const other = resolveVisit(internal.state, entryFromSearch('?ref=paid-question-b'), null, 'navigate', t0 + 3000, ids);
   assert.ok(other.started);
@@ -56,9 +61,13 @@ test('visit rules: fresh entries, reloads, internal links and the 30-minute boun
   // Both sides of the boundary: activity at exactly 30 minutes continues; after it, a new direct visit.
   const at = other.state.lastActivity;
   assert.equal(resolveVisit(other.state, UNTAGGED, null, 'activity', at + VISIT_TIMEOUT_MS, ids).state.id, other.state.id);
-  const expired = resolveVisit(other.state, UNTAGGED, null, 'navigate', at + VISIT_TIMEOUT_MS + 1, ids);
+  const expired = resolveVisit(other.state, UNTAGGED, null, 'internal', at + VISIT_TIMEOUT_MS + 1, ids);
   assert.ok(expired.started);
   assert.deepEqual(expired.state.entry, UNTAGGED);
+  // A QA marker stays with the tab, through internal links, expiry and outside entries without one.
+  const qa = resolveVisit(null, tagged, 'unverified', 'navigate', t0, ids).state;
+  assert.equal(resolveVisit(qa, UNTAGGED, null, 'navigate', t0 + 1, ids).state.qa, 'unverified');
+  assert.equal(resolveVisit(qa, UNTAGGED, null, 'internal', t0 + VISIT_TIMEOUT_MS + 2, ids).state.qa, 'unverified');
   // A reload of the tagged URL after expiry is not a fresh entry: direct.
   assert.deepEqual(resolveVisit(other.state, tagged, null, 'reload', at + VISIT_TIMEOUT_MS + 1, ids).state.entry, UNTAGGED);
   // A fresh tagged entry after expiry carries its reference.
@@ -81,9 +90,9 @@ test('a tracker lands once per visit, on supported pages only, and attributes co
   assert.equal(landing.entry.ref, 'owned-offer-a');
   assert.equal(landing.service, SERVICE);
   assert.deepEqual(page('service').rendered(tagged, null, 'reload'), []);
-  assert.deepEqual(page(null).rendered(UNTAGGED, null, 'navigate'), []);
+  assert.deepEqual(page(null).rendered(UNTAGGED, null, 'internal'), []);
   const agents = page('agents');
-  assert.deepEqual(agents.rendered(UNTAGGED, null, 'navigate'), []);
+  assert.deepEqual(agents.rendered(UNTAGGED, null, 'internal'), []);
   const [copy] = agents.promptCopied();
   assert.equal(copy.kind, 'prompt_copy_succeeded');
   assert.equal(copy.visit, landing.visit);
@@ -119,6 +128,19 @@ test('wire events are validated strictly', () => {
   // The browser's clock skew is removed; an observation is never later than its receipt.
   assert.equal(correctedObservation(1_000, 2_000, 62_000), 61_000);
   assert.equal(correctedObservation(5_000, 2_000, 3_000), 3_000);
+  // Batches stay under the collector's limit whatever the UTM text, and always make progress.
+  const heavy = { ...event, entry: { ref: null, refInvalid: false, utm: {
+    source: '\u0001'.repeat(101), medium: '漢'.repeat(101), campaign: '\u0001'.repeat(101), content: '漢'.repeat(101) } } };
+  const queue = Array.from({ length: 20 }, () => ({ ...heavy, id: randomUUID() }));
+  let sent = 0;
+  while (sent < queue.length) {
+    const batch = firstBatch(queue.slice(sent), Date.now());
+    const bytes = new TextEncoder().encode(JSON.stringify({ v: 1, sentAt: Date.now(), events: batch })).byteLength;
+    assert.ok(batch.length >= 1 && bytes <= MAX_BATCH_BYTES, `${batch.length} events, ${bytes} bytes`);
+    assert.equal(parseWireBatch({ v: 1, sentAt: Date.now(), events: batch }).rejected, 0);
+    sent += batch.length;
+  }
+  assert.equal(firstBatch(Array.from({ length: 30 }, () => event), 1).length, 20);
 });
 
 test('GA4 receives a sanitized location and referrer origin, with advertising off', () => {
@@ -132,7 +154,8 @@ test('GA4 receives a sanitized location and referrer origin, with advertising of
   assert.ok(analyticsOptOut({ globalPrivacyControl: true }));
   assert.ok(analyticsOptOut({ doNotTrack: '1' }));
   assert.ok(!analyticsOptOut({ globalPrivacyControl: false, doNotTrack: 'unspecified' }));
-  const [general, regional, , config] = gtagCommands('G-PSCGLVFHHW', 'https://daski.io/', '');
+  const [general, regional, set, , config] = gtagCommands('G-PSCGLVFHHW', 'https://daski.io/', '');
+  assert.deepEqual(set, ['set', { page_location: 'https://daski.io/', page_referrer: '' }]);
   assert.equal(general[2].ad_storage, 'denied');
   assert.equal(general[2].ad_user_data, 'denied');
   assert.equal(general[2].ad_personalization, 'denied');
@@ -172,7 +195,8 @@ test('traffic classes: signed QA first, then automation, else customer-eligible'
   assert.equal(trafficClass({ qa: null, automated: true, userAgent: browser }, ADMIN, now).traffic, 'automated');
   for (const agent of ['Googlebot/2.1', 'facebookexternalhit/1.1', 'Mozilla/5.0 (compatible; redditbot/1.0)', 'Slackbot-LinkExpanding 1.0',
     'Mozilla/5.0 HeadlessChrome/120', 'curl/8.4', 'python-requests/2.31', null]) assert.ok(isAutomatedAgent(agent), String(agent));
-  for (const agent of [browser, 'Mozilla/5.0 (iPhone) Mobile/15E148 [LinkedInApp]', 'Mozilla/5.0 (Linux; Android 14) DuckDuckGo/5']) {
+  for (const agent of [browser, 'Mozilla/5.0 (iPhone) Mobile/15E148 [LinkedInApp]', 'Mozilla/5.0 (Linux; Android 14) DuckDuckGo/5',
+    'Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36']) {
     assert.ok(!isAutomatedAgent(agent), agent);
   }
 });
@@ -231,6 +255,11 @@ test('report queries take exact half-open UTC intervals', () => {
   const query = parseReportQuery(new URLSearchParams('from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&traffic=qa&ref=paid-offer-a'));
   assert.equal(query.from.toISOString(), '2026-12-01T00:00:00.000Z');
   assert.equal(query.traffic, 'qa');
+  const labeled = parseReportQuery(new URLSearchParams('from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&qaLabel=release-qa'));
+  assert.equal(labeled.traffic, 'qa');
+  assert.equal(labeled.qaLabel, 'release-qa');
+  assert.equal(typeof parseReportQuery(new URLSearchParams('from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&qaLabel=release-qa&traffic=customer')), 'string');
+  assert.equal(typeof parseReportQuery(new URLSearchParams('from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&qaLabel=Bad Label')), 'string');
   for (const search of ['from=2026-12-01&to=2026-12-02', 'from=2026-12-01T00:00:00+01:00&to=2026-12-02T00:00:00Z',
     'from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z', 'from=2026-12-01T00:00:00Z&to=2026-12-01T00:00:00Z',
     'from=2025-01-01T00:00:00Z&to=2026-12-01T00:00:00Z', 'from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&traffic=bots',
@@ -289,6 +318,13 @@ test('bearer tokens, same-origin collection and the per-client limit', () => {
   assert.ok(!isSameOriginRequest(post({ 'sec-fetch-site': 'cross-site' })));
   assert.ok(!isSameOriginRequest(post({ origin: 'https://example.com' })));
   assert.ok(!isSameOriginRequest(post({})));
+  // Behind the edge the limit keys on Cloudflare's client address; a request without the edge secret shares one bucket.
+  const secret = 's'.repeat(32);
+  const viaEdge = new Request('https://daski.io/m', { headers: { 'x-daski-edge-secret': secret, 'cf-connecting-ip': '198.51.100.4', 'x-forwarded-for': '1.2.3.4' } });
+  const bypass = new Request('https://daski.io/m', { headers: { 'cf-connecting-ip': '198.51.100.5', 'x-forwarded-for': '1.2.3.5' } });
+  assert.equal(collectorClient(viaEdge, '1.2.3.4', secret), '198.51.100.4');
+  assert.equal(collectorClient(bypass, '1.2.3.5', secret), 'without-edge');
+  assert.equal(collectorClient(bypass, '127.0.0.1', null), '127.0.0.1');
   const limiter = new WindowLimiter(5, 60_000, 2);
   assert.ok(limiter.take('a', 5, 0));
   assert.ok(!limiter.take('a', 1, 1));
