@@ -25,6 +25,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Every image comes through Google's Docker Hub mirror (or ghcr.io): shared runners
+      # hit Docker Hub's rate limit. The self-test proves the guard still catches a pull.
+      - name: Image sources
+        run: python3 .github/scripts/check-image-sources.py --self-test && python3 .github/scripts/check-image-sources.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22
