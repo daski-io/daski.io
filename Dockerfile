@@ -13,12 +13,14 @@ FROM ${NODE_IMAGE} AS base
 # Debian security updates for PCRE2, Perl, APT, PAM (CVE-2025-6020), zstd (CVE-2026-124851) and zlib
 # (CVE-2026-85091, CVE-2026-27171) in the Node image, the versions the
 # gateway and provider images install. The develop image scan
-# (release-image.yml) fails on fixable MEDIUM+ findings.
+# (release-image.yml) fails on fixable MEDIUM+ findings. shadow-utils
+# (CVE-2026-150246): login and passwd 1:4.13.1+dfsg1-0+deb12u1.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libpcre2-8-0=10.42-1+deb12u2 perl-base=5.36.0-7+deb12u4 \
     apt=2.6.2 libapt-pkg6.0=2.6.2 \
     libpam0g=1.5.2-6+deb12u3 libpam-modules=1.5.2-6+deb12u3 libpam-modules-bin=1.5.2-6+deb12u3 \
     libpam-runtime=1.5.2-6+deb12u3 libzstd1=1.5.4+dfsg2-5+deb12u1 zlib1g=1:1.2.13.dfsg-1+deb12u1 \
+    login=1:4.13.1+dfsg1-0+deb12u1 passwd=1:4.13.1+dfsg1-0+deb12u1 \
  && rm -rf /var/lib/apt/lists/*
 
 FROM base AS builder
