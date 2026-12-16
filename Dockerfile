@@ -14,12 +14,19 @@ FROM ${NODE_IMAGE} AS base
 # (CVE-2026-85091, CVE-2026-27171) in the Node image, the versions the
 # gateway and provider images install. The develop image scan
 # (release-image.yml) fails on fixable MEDIUM+ findings. shadow-utils
-# (CVE-2026-150246): login and passwd 1:4.13.1+dfsg1-0+deb12u1.
+# (CVE-2026-150246): login and passwd 1:4.13.1+dfsg1-0+deb12u1. util-linux
+# (CVE-2026-53613, CVE-2026-13595, CVE-2026-27456) and glibc (CVE-2026-136270,
+# CVE-2026-115819, CVE-2026-121758): the versions the gateway image, on this
+# same base, installs.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libpcre2-8-0=10.42-1+deb12u2 perl-base=5.36.0-7+deb12u4 \
     apt=2.6.2 libapt-pkg6.0=2.6.2 \
     libpam0g=1.5.2-6+deb12u3 libpam-modules=1.5.2-6+deb12u3 libpam-modules-bin=1.5.2-6+deb12u3 \
     libpam-runtime=1.5.2-6+deb12u3 libzstd1=1.5.4+dfsg2-5+deb12u1 zlib1g=1:1.2.13.dfsg-1+deb12u1 \
+    bsdutils=1:2.38.1-5+deb12u4 libblkid1=2.38.1-5+deb12u4 libmount1=2.38.1-5+deb12u4 \
+    libsmartcols1=2.38.1-5+deb12u4 libuuid1=2.38.1-5+deb12u4 mount=2.38.1-5+deb12u4 \
+    util-linux=2.38.1-5+deb12u4 util-linux-extra=2.38.1-5+deb12u4 \
+    libc6=2.36-9+deb12u15 libc-bin=2.36-9+deb12u15 \
     login=1:4.13.1+dfsg1-0+deb12u1 passwd=1:4.13.1+dfsg1-0+deb12u1 \
  && rm -rf /var/lib/apt/lists/*
 
