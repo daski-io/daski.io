@@ -311,6 +311,7 @@ test(`the guides call a free skill through MCP too, and send a declared file inp
   assert.match(free, /Put an HTTPS link to the file in that field, or send the file itself:/);
   assert.match(free, /- Through MCP: attach the file to `daski_call_free_skill` as `file` \(in ChatGPT, the image the user attached or one you made\), adding `fileField` when the skill declares more than one\./);
   assert.match(free, /- With buyer CLI 0\.5\.19 or later: add `--file <field>=<path>`\./);
+  assert.match(free, /A PDF, such as the document for a certified translation, needs buyer CLI 0\.5\.20 or later\./);
   assert.match(free, /A skill that lists no `fileInputs` takes a link only\./);
 
   const setup = await document('/skills/setup.md').text();
