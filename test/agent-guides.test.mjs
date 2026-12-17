@@ -311,12 +311,13 @@ test(`the guides call a free skill through MCP too, and send a declared file inp
   assert.match(free, /Put an HTTPS link to the file in that field, or send the file itself:/);
   assert.match(free, /- Through MCP: attach the file to `daski_call_free_skill` as `file` \(in ChatGPT, the image the user attached or one you made\), adding `fileField` when the skill declares more than one\./);
   assert.match(free, /- With buyer CLI 0\.5\.19 or later: add `--file <field>=<path>`\./);
+  assert.match(free, /A PDF, such as the document for a certified translation, needs buyer CLI 0\.5\.20 or later\./);
   assert.match(free, /A skill that lists no `fileInputs` takes a link only\./);
 
   const setup = await document('/skills/setup.md').text();
   const discover = setup.slice(setup.indexOf('1. Discover the matching outcome'), setup.indexOf('2. Build the request'));
   assert.match(discover, /or through MCP with `daski_call_free_skill`/);
-  assert.match(discover, /attach it to `daski_call_free_skill`, or add `--file <field>=<path>` with buyer CLI 0\.5\.19 or later/);
+  assert.match(discover, /attach it to `daski_call_free_skill`, or add `--file <field>=<path>` with buyer CLI 0\.5\.19 or later, 0\.5\.20 or later for a PDF/);
 
   // Any section of any guide that names the flag names its version too.
   for (const file of GUIDE_FILES) {
