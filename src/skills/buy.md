@@ -47,9 +47,9 @@ Add `--service <slug>` when the provider offers that skill in more than one serv
 A free skill can take a file, such as the logo for a merchandise preview. Its `freeSkills` entry then lists `fileInputs`: each input `field` that takes an HTTPS link to the file, with the `mediaTypes` and `maxBytes` it accepts. Put an HTTPS link to the file in that field, or send the file itself:
 
 - Through MCP: attach the file to `daski_call_free_skill` as `file` (in ChatGPT, the image the user attached or one you made), adding `fileField` when the skill declares more than one. Daski puts the file's temporary link in that field and the provider fetches it once.
-- With buyer CLI 0.5.19 or later: add `--file <field>=<path>`. The CLI uploads the file to the provider and calls the skill with what the provider returns, such as a `logoId`. A PDF, such as the document for a certified translation, needs buyer CLI 0.5.20 or later.
+- With buyer CLI 0.5.19 or later: add `--file <field>=<path>`. The CLI uploads the file to the provider and calls the skill with what the provider returns, such as a `logoId`. A PDF, such as the document for a certified translation, needs buyer CLI 0.5.20 or later. An STL file (a 3D model) needs buyer CLI 0.5.21 or later.
 
-A skill that lists no `fileInputs` takes a link only.
+Some services pass an uploaded file to their supplier, which may keep it, so read the skill's `description` before uploading. A skill that lists no `fileInputs` takes a link only.
 
 ## Advanced challenge and submission
 
