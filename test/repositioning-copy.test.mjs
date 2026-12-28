@@ -19,7 +19,7 @@ test('publishes the approved positioning on the home page and in the footer', as
 
   assert.match(seo, /Daski is a curated procurement marketplace for AI agents\. Discover, evaluate, buy, and manage domains, mailboxes, and company formation services\./);
   assert.match(hero, /AI agents can now buy <span className="hl">real services\.<\/span>/);
-  assert.match(hero, /Your agent pays from its wallet in USDC on Base\. You approve quotes by default\./);
+  assert.match(hero, /Your agent pays from its wallet in USDC on \{chainName\}\. You approve quotes by default\./);
   assert.match(home, /placement="home"/);
   assert.match(home, /Give your favorite agent this command and tell it what you need\. It will get you a quote and give you all the details before you commit\./);
   assert.match(prompt, />Hand it to your agent<\/h2>/);

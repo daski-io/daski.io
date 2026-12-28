@@ -27,10 +27,10 @@ if (!serviceId || !/^0x[0-9a-fA-F]{64}$/.test(serviceId)) {
   error = `No services are listed on ${network.label} yet.`;
 } else {
   // The purchases come from the chain metadata; the page renders without them when that read fails or is late.
-  const metadataRequest = within(getRailMetadata(target), PURCHASES_WAIT_MS).catch(() => null);
+  const metadataRequest = getRailMetadata(target).catch(() => null);
   try {
     service = await getServiceDetail(target, serviceId);
-    const metadata = await metadataRequest;
+    const metadata = await within(metadataRequest, PURCHASES_WAIT_MS);
     purchases = metadata && servicePurchaseRows(metadata, service.serviceId);
   } catch (e) {
     unavailable = !(e instanceof GatewayHttpError && e.status === 404);
@@ -64,7 +64,7 @@ if (!service) {
           gatewayUrl={view.gatewayUrl}
           siteUrl={view.siteUrls[view.id]}
           serviceName={service.name}
-          intro="Your agent gets a quote and pays from its wallet in USDC on Base. You approve each quote by default."
+          intro={`Your agent gets a quote and pays from its wallet in USDC on ${view.chainName}. You approve each quote by default.`}
         />
       </ServiceDetailPage>
     ) : (

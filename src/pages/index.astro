@@ -37,7 +37,7 @@ const promotion = await promotionRequest;
       scrolls into view. */}
   <main class="site">
     <div class="wrap">
-      <Hero />
+      <Hero chainName={view.chainName} />
       {promotion && <PromotionTeaser promotion={promotion} />}
       <ServicesDirectory client:load services={services} configured={target !== null} error={error} />
       {view.gatewayUrl && (

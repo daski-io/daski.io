@@ -136,8 +136,6 @@ const ADVERTISE_WAIT_MS = 1_500;
  */
 const ADVERTISE_MAX_AGE_MS = 5 * 60_000;
 
-/** The promise's value, or null once `ms` pass first. */
-
 /**
  * The promotion the home page teaser and llms.txt advertise, or null. Only a
  * mainnet instance advertises, and only an open promotion that is not paused,

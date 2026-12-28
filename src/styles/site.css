@@ -188,8 +188,8 @@ body:has(.hd [role="status"] + [role="status"]) .site :is(#directory, #for-agent
 }
 @media (max-width: 700px) {
   .site .wrap { padding-inline: 20px; }
-  body:has(.hd [role="status"]) .site :is(#directory, #for-agents) { scroll-margin-top: 160px; }
-  body:has(.hd [role="status"] + [role="status"]) .site :is(#directory, #for-agents) { scroll-margin-top: 250px; }
+  body:has(.hd [role="status"]) .site :is(#directory, #for-agents) { scroll-margin-top: 200px; }
+  body:has(.hd [role="status"] + [role="status"]) .site :is(#directory, #for-agents) { scroll-margin-top: 300px; }
   .site .grid, .site .story { grid-template-columns: minmax(0, 1fr); }
   .site .grid { gap: 14px; }
   .site .hero { padding-block: 32px 22px; }
