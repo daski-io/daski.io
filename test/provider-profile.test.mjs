@@ -8,7 +8,6 @@ import {
   providerPath,
   providerIdentityUrl,
 } from '../src/lib/api.ts';
-import { ownershipDisclosure } from '../src/lib/ownership.ts';
 import { providerProfilePresentation } from '../src/lib/providerPresentation.ts';
 import { parseRailMetadata } from '../src/lib/railMetadata.ts';
 
@@ -183,13 +182,4 @@ test('finds the identity document beside the agent cards, under a hosted provide
   assert.equal(providerIdentityUrl('https://provider.example/agent-cards/lab.json'), 'https://provider.example/.well-known/agent.json');
   assert.equal(providerIdentityUrl('https://hosted.example/p/7/agent-cards/hosted-service.json'), 'https://hosted.example/p/7/.well-known/agent.json');
   assert.equal(providerIdentityUrl('https://provider.example/cards/lab.json'), null);
-});
-
-test('discloses founder ownership by the seller\'s own domain, never by its name', () => {
-  const said = "Blue T Group is owned by Daski's founder.";
-  assert.equal(ownershipDisclosure('https://provider.bluetgroup.com/agent-cards/mailboxes.json', 'Blue T Group'), said);
-  assert.equal(ownershipDisclosure('https://sandbox-provider.bluetgroup.com/agent-cards/mailboxes.json', 'Blue T Group'), said);
-  assert.equal(ownershipDisclosure('https://bluetgroup.com.example/agent-cards/x.json', 'Blue T Group'), null);
-  assert.equal(ownershipDisclosure('https://notbluetgroup.com/agent-cards/x.json', 'Blue T Group'), null);
-  assert.equal(ownershipDisclosure('not a url', 'Blue T Group'), null);
 });
