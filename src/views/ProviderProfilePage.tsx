@@ -8,10 +8,9 @@ import {
 import { PurchasesTable } from '../components/PurchasesTable';
 import { CompanyLogo } from '../components/ui/Company';
 import { Stats } from '../components/ui/Stats';
-import { atomicUsdcPrice, companyName, reputationRate } from '../lib/displayFormat';
+import { atomicUsdcPrice, reputationRate } from '../lib/displayFormat';
 import { providerOwnsLegalPages } from '../lib/legalLinks';
 import { purchaseRow } from '../lib/marketplacePresentation';
-import { ownershipDisclosure } from '../lib/ownership';
 import { priceLabel } from '../lib/price';
 import { providerProfilePresentation } from '../lib/providerPresentation';
 
@@ -38,7 +37,6 @@ export function ProviderProfilePage({
     : null;
   const owns = providerOwnsLegalPages(provider.legal);
   const identityUrl = providerIdentityUrl(provider.agentCardUrl);
-  const disclosure = ownershipDisclosure(provider.agentCardUrl, companyName(provider.providerName));
 
   return (
     <div className="wrap">
@@ -49,7 +47,7 @@ export function ProviderProfilePage({
       </div>
       <p className="svcp-lead">
         {provider.services.length} live service{provider.services.length === 1 ? '' : 's'} available
-        to AI agents through the Daski marketplace.{disclosure && ` ${disclosure}`}
+        to AI agents through the Daski marketplace.
       </p>
       <div className="terms">
         {provider.providerWebsiteUrl ? (
