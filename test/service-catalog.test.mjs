@@ -4,13 +4,14 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
   parseServiceIndex,
-  priceRange,
   reputationRates,
   reputationTiles,
   serviceCardData,
   servicePath,
 } from '../src/lib/api.ts';
 import { fileSizeLimit } from '../src/lib/fileInputs.ts';
+import { within } from '../src/lib/within.ts';
+import { priceLabel, priceTermNote, priceTermSuffix, servicePrice } from '../src/lib/price.ts';
 
 const serviceIndex = JSON.parse(readFileSync(
   new URL('./vectors/public-v3-services.json', import.meta.url),
@@ -28,7 +29,7 @@ test('parses the gateway-owned public services contract', () => {
   assert.equal(parsed.services[0].skills[0].skillId, 'analyze-sample');
   assert.equal(parsed.services[0].skills[0].acceptingNewOrders, true);
   assert.match(parsed.services[0].skills[0].description, /\nReturns a signed result\./);
-  assert.equal(priceRange(parsed.services[0]), '2.5 USDC');
+  assert.equal(priceLabel(parsed.services[0].price), '2.50 USDC');
   assert.equal(servicePath(parsed.services[0]), `/service/${service.serviceId}`);
   assert.equal(service.skills[0].contract.acceptingNewOrders, undefined);
 });
@@ -156,17 +157,16 @@ test('the reputation tiles show recovered orders as completed and nothing of the
   }).services[0];
   assert.deepEqual(reputationTiles(parsed.serviceReputation), [
     { label: 'Purchases', value: '10' },
-    { label: 'Completed', value: '10' },
     { label: 'Completion rate', value: '100%' },
     { label: 'Buyer satisfaction', value: '75%' },
     { label: 'Refunded', value: '2.5 USDC' },
   ]);
   const component = await readFile(
-    new URL('../src/components/service/ServicePurchasesAndUsage.tsx', import.meta.url),
+    new URL('../src/components/service/ServiceTrackRecord.tsx', import.meta.url),
     'utf8',
   );
-  assert.match(component, /const tiles = reputationTiles\(stats\);/);
-  assert.doesNotMatch(component, /note/);
+  assert.match(component, /<Stats items=\{reputationTiles\(stats\)\} \/>/);
+  assert.doesNotMatch(component, /recovered/i);
 });
 
 test('trims catalog rows to the fields a service card renders', () => {
@@ -174,11 +174,10 @@ test('trims catalog rows to the fields a service card renders', () => {
   const card = serviceCardData(full);
 
   assert.deepEqual(Object.keys(card).sort(), [
-    'categoryFamily', 'name', 'pricing', 'providerName', 'serviceId',
-    'serviceType', 'skills', 'turnaroundEstimate',
+    'categoryFamily', 'description', 'fulfilledBy', 'name', 'price', 'priceTerm',
+    'providerLogoUrl', 'providerName', 'serviceId', 'turnaroundEstimate',
   ]);
-  assert.deepEqual(Object.keys(card.skills[0]).sort(), ['paymentRequired', 'skillId']);
-  assert.equal(priceRange(card), priceRange(full));
+  assert.deepEqual(card.price, full.price);
   assert.equal(servicePath(card), servicePath(full));
   assert.ok(JSON.stringify(card).length < JSON.stringify(full).length / 2);
 });
@@ -224,7 +223,7 @@ test('parses owner actions and free skills alongside the listings', () => {
     }],
   }]);
   // Owner actions and free skills never change the listing-derived price.
-  assert.equal(priceRange(parsed), '2.5 USDC');
+  assert.equal(priceLabel(parsed.price), '2.50 USDC');
 });
 
 test('reads a gateway without owner actions or free skills as having none', () => {
@@ -312,4 +311,119 @@ test('a file size limit reads in whole or one-decimal units', () => {
   assert.equal(fileSizeLimit(524_288), '512 KB');
   assert.equal(fileSizeLimit(1_000), '1000 bytes');
   assert.equal(fileSizeLimit(1), '1 byte');
+});
+
+const skill = (fixed, minimum, more = {}) => ({
+  paymentRequired: true, fixedAmountAtomic: fixed, minimumAmountAtomic: minimum, startsPurchase: null, ...more,
+});
+const label = (...skills) => priceLabel(servicePrice(skills));
+
+test('shows a fixed price, a genuine starting price, or By quote', () => {
+  assert.equal(label(skill('9990000', null)), '9.99 USDC');
+  assert.equal(label(skill(null, '4800000')), 'From 4.80 USDC');
+  assert.equal(label(skill(null, '5000000')), 'From 5 USDC');
+  assert.equal(label(skill(null, null)), 'By quote');
+  assert.equal(label(skill('0', null)), 'By quote');
+  assert.equal(label(skill(null, '0')), 'By quote');
+  assert.equal(label({ ...skill('0', null), paymentRequired: false }), 'Free');
+  assert.equal(label(), 'Free');
+});
+
+test('prices a service with several paid skills from the ones that start a purchase', () => {
+  assert.equal(label(skill('9990000', null), skill('9990000', null)), '9.99 USDC');
+  assert.equal(label(skill('9990000', null), skill('4000000', null)), 'From 4 USDC');
+  assert.equal(label(skill('9990000', null), skill(null, '9990000')), 'From 9.99 USDC');
+  // Unknown stays unknown: one unpriced skill hides the others' amounts.
+  assert.equal(label(skill('9990000', null), skill(null, null)), 'By quote');
+  // Once the gateway says which skill starts a purchase, only that one counts.
+  assert.equal(label(skill(null, '1000000', { startsPurchase: true }), skill(null, null, { startsPurchase: false })), 'From 1 USDC');
+  assert.equal(label(skill(null, null, { startsPurchase: true }), skill('1000000', null, { startsPurchase: false })), 'By quote');
+  // A missing mark is not a "no": then every paid skill counts.
+  assert.equal(label(skill('9990000', null, { startsPurchase: true }), skill(null, null)), 'By quote');
+  // Free skills never lower a price.
+  assert.equal(label(skill('9990000', null), { ...skill('0', null), paymentRequired: false }), '9.99 USDC');
+});
+
+test('adds the period a price covers only next to an amount', () => {
+  const year = { unit: 'year', count: 1 };
+  const fixed = servicePrice([skill('9990000', null)]);
+  const quote = servicePrice([skill(null, null)]);
+  assert.equal(priceTermSuffix(fixed, year), ' / year');
+  assert.equal(priceTermSuffix(fixed, { unit: 'month', count: 3 }), ' / 3 months');
+  assert.equal(priceTermNote(fixed, year), 'fixed, 1 year');
+  assert.equal(priceTermNote(servicePrice([skill(null, '1000000')]), year), '1 year');
+  assert.equal(priceTermSuffix(fixed, null) + priceTermSuffix(quote, year), '');
+  assert.equal(priceTermNote(fixed, null) ?? priceTermNote(quote, year), null);
+});
+
+test('reads the gateway\'s minimum, inputs and optional purchase-starting mark', () => {
+  const index = copyServiceIndex();
+  const raw = index.services[0].skills[0];
+  raw.contract.pricing = { USDC: { type: 'one-time', min_amount: '4800000' } };
+  raw.contract.inputSchema = { type: 'object', required: ['b', 'b', 7], properties: { a: {}, b: {} } };
+  raw.startsPurchase = true;
+  const [parsed] = parseServiceIndex(index).services;
+  assert.equal(priceLabel(parsed.price), 'From 4.80 USDC');
+  assert.deepEqual(parsed.skills[0].inputs, { required: ['b'], optional: ['a'] });
+  assert.equal(parsed.skills[0].startsPurchase, true);
+
+  // Recurring and metered amounts are not the price of a purchase.
+  for (const type of ['monthly', 'usage', 7]) {
+    raw.contract.pricing = { USDC: { type, fixed_amount: '9990000' } };
+    assert.equal(priceLabel(parseServiceIndex(index).services[0].price), 'By quote', String(type));
+  }
+
+  for (const minimum of ['0', '-1', '4.8', 4800000, '', null]) {
+    raw.contract.pricing = { USDC: { type: 'one-time', min_amount: minimum } };
+    assert.equal(priceLabel(parseServiceIndex(index).services[0].price), 'By quote', String(minimum));
+  }
+});
+
+test('takes optional listing information and drops only its malformed parts', () => {
+  const parse = (listing, providerLogoUrl) => {
+    const index = copyServiceIndex();
+    Object.assign(index.services[0], { listing, providerLogoUrl });
+    return parseServiceIndex(index).services[0];
+  };
+  const none = { fulfilledBy: null, priceTerm: null, beforeYouBuy: null };
+  assert.deepEqual(parseServiceIndex(copyServiceIndex()).services[0].listing, none);
+
+  const full = parse({
+    fulfilledBy: { name: 'Partner', websiteUrl: 'https://partner.example/', logoUrl: 'https://partner.example/logo.png' },
+    priceTerm: { unit: 'year', count: 1 },
+    beforeYouBuy: { asksFor: ['The document'], goodToKnow: ['No cancellation after payment.'] },
+  }, 'https://seller.example/logo.png');
+  assert.equal(full.listing.fulfilledBy.name, 'Partner');
+  assert.deepEqual(full.listing.priceTerm, { unit: 'year', count: 1 });
+  assert.deepEqual(full.listing.beforeYouBuy.goodToKnow, ['No cancellation after payment.']);
+  assert.equal(full.providerLogoUrl, 'https://seller.example/logo.png');
+
+  for (const bad of [null, 'text', 7, [], { fulfilledBy: 'x', priceTerm: 'year', beforeYouBuy: [] },
+    { fulfilledBy: { name: ' ' }, priceTerm: { unit: 'week', count: 1 }, beforeYouBuy: { asksFor: [7, ''] } },
+    { fulfilledBy: { websiteUrl: 'https://partner.example/' }, priceTerm: { unit: 'year', count: 0 }, beforeYouBuy: { goodToKnow: 'x' } }]) {
+    assert.deepEqual(parse(bad).listing, none, JSON.stringify(bad));
+  }
+  const partly = parse({ fulfilledBy: { name: 'Partner', websiteUrl: 'http://partner.example/', logoUrl: 'javascript:alert(1)' } }, 'http://seller.example/logo.png');
+  assert.deepEqual(partly.listing.fulfilledBy, { name: 'Partner', websiteUrl: null, logoUrl: null });
+  assert.equal(partly.providerLogoUrl, null);
+});
+
+test('ships none of the design\'s placeholder names', async () => {
+  const { readdir } = await import('node:fs/promises');
+  const root = new URL('../src/', import.meta.url);
+  for (const entry of await readdir(root, { recursive: true })) {
+    if (!/\.(?:astro|tsx?|css|md)$/.test(entry)) continue;
+    assert.doesNotMatch(await readFile(new URL(entry, root), 'utf8'), /Example (?:Hosting|Mail|Registrar)\b/, entry);
+  }
+});
+
+test('a late read answers null in time, and its later failure stays handled', async () => {
+  assert.equal(await within(Promise.resolve('read'), 50), 'read');
+  await assert.rejects(within(Promise.reject(new Error('down')), 50), /down/);
+  let fail;
+  const started = Date.now();
+  assert.equal(await within(new Promise((_, reject) => { fail = reject; }), 20), null);
+  assert.ok(Date.now() - started < 1_000);
+  fail(new Error('too late'));
+  await new Promise((resolve) => setTimeout(resolve, 5));
 });

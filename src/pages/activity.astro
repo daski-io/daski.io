@@ -28,13 +28,17 @@ if (target) {
 ---
 <BaseLayout
   {...PAGE_METADATA['/activity']}
-  description={`Explore agent purchases, marketplace totals, provider reputation, and settlement contracts on Daski ${view.label} (${view.chainName}).`}
+  description={`See the latest purchases AI agents have made on Daski ${view.label}: the service, the order, the price paid and its receipt on ${view.chainName}.`}
 >
-  <ActivityPage
-    client:load
-    network={view}
-    initialView={initialView}
-    initialFetchedAt={initialFetchedAt}
-    initialError={initialError}
-  />
+  <main class="site">
+    <div class="wrap">
+      <ActivityPage
+        client:load
+        network={view}
+        initialView={initialView}
+        initialFetchedAt={initialFetchedAt}
+        initialError={initialError}
+      />
+    </div>
+  </main>
 </BaseLayout>

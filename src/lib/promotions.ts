@@ -12,6 +12,7 @@
 // to 1.5 seconds for a new one, and serves the old copy only when the service
 // is late or fails. Whenever the service answers in time, the page's freshness
 // label and data delayed banner describe the service's own sync, not this cache.
+import { within } from './within.ts';
 import type { Snapshot } from './api.ts';
 import { promotionsTarget, type NetworkConfig } from './network.ts';
 import { isAdvertisable } from './promotionPresentation.ts';
@@ -134,20 +135,6 @@ const ADVERTISE_WAIT_MS = 1_500;
  * teaser, and a service that has stopped answering advertises nothing.
  */
 const ADVERTISE_MAX_AGE_MS = 5 * 60_000;
-
-/** The promise's value, or null once `ms` pass first. */
-async function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
-  // A read that finishes after the deadline still fills the cache; its failure
-  // is ignored here rather than left unhandled (callers report it).
-  promise.catch(() => undefined);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), ms); });
-  try {
-    return await Promise.race([promise, deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /**
  * The promotion the home page teaser and llms.txt advertise, or null. Only a

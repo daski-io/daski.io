@@ -91,7 +91,7 @@ Daski does not legal-review, approve, summarize, interpret, or guarantee Provide
 
 ## 7. Hosted Providers
 
-A Hosted Provider is still an independent Provider. Section 5 applies to its services, and its contract with the Operator is its own. Daski hosts the technical side of its services under the Hosted Provider Terms. For a Hosted Provider Service:
+A Hosted Provider is still an independent Provider. Section 5 applies to its services, and its contract with the Operator is its own. Daski hosts the technical side of its services under the [Hosted Provider Terms](/hosted-provider-terms). For a Hosted Provider Service:
 
 - **Messages signed by Daski's hosted key.** Quotes, order status, questions, and completion messages are signed by a key Daski operates for the Hosted Provider. They are made on the Hosted Provider's behalf, from its listing and its actions, and are the Hosted Provider's statements, not Daski's.
 - **Delivery.** The Hosted Provider decides whether it delivered and records the order as completed on chain with its own wallet. Daski does not review or verify the work or the delivery.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Logo } from './ui/Logo';
 import { Icon } from './ui/Icon';
 import { NetworkStrip, NetworkSwitch } from './NetworkControls';
@@ -13,10 +13,11 @@ interface NavItem {
 }
 
 const ITEMS: NavItem[] = [
-  { to: '/', label: 'Services', match: (p) => p === '/' || p.startsWith('/service') },
-  { to: '/agents', label: 'For Agents' },
-  { to: '/providers', label: 'For Providers' },
+  { to: '/', label: 'Services', match: (p) => p === '/' || /^\/(?:service|provider)\//.test(p) },
+  { to: '/agents', label: 'How to buy' },
+  { to: '/providers', label: 'Sell on Daski' },
   { to: '/activity', label: 'Activity' },
+  { to: '/about', label: 'About' },
 ];
 
 interface HeaderProps {
@@ -26,228 +27,60 @@ interface HeaderProps {
   salesPause?: SalesPauseNotice | null;
 }
 
+function NavLinks({ pathname }: { pathname: string }) {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  return (
+    <>
+      {ITEMS.map((item) => (
+        <a
+          key={item.to}
+          href={item.to}
+          aria-current={(item.match ? item.match(path) : path === item.to) ? 'page' : undefined}
+        >
+          {item.label}
+        </a>
+      ))}
+    </>
+  );
+}
+
 export function Header({ pathname, network, salesPause = null }: HeaderProps) {
   const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      menuButton.current?.focus();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
   return (
-    <header
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 30,
-        borderBottom: '1px solid var(--pro-border)',
-        background: 'rgba(10,10,15,0.86)',
-        backdropFilter: 'blur(12px) saturate(1.1)',
-        WebkitBackdropFilter: 'blur(12px) saturate(1.1)',
-      }}
-    >
-      <div
-        className="dk-section-pad-mobile"
-        style={{
-          maxWidth: 1280,
-          margin: '0 auto',
-          padding: '0 32px',
-          height: 60,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 16,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
-          <a href="/" style={{ borderBottom: 'none' }}>
-            <Logo size={20} />
-          </a>
-          <nav className="dk-desktop-only" style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-            {ITEMS.map((it) => {
-              const active = it.match ? it.match(pathname) : pathname === it.to;
-              return (
-                <a
-                  key={it.to}
-                  href={it.to}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    padding: '0 12px',
-                    height: 32,
-                    borderRadius: 6,
-                    color: active ? 'var(--pro-text)' : 'var(--pro-text-dim)',
-                    fontFamily: 'var(--font-sans)',
-                    fontSize: 14,
-                    fontWeight: 500,
-                    letterSpacing: '-0.005em',
-                    position: 'relative',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    textDecoration: 'none',
-                  }}
-                >
-                  {it.label}
-                  {active && (
-                    <span
-                      style={{
-                        position: 'absolute',
-                        left: 12,
-                        right: 12,
-                        bottom: -14,
-                        height: 1,
-                        background: 'var(--mint-400)',
-                      }}
-                    />
-                  )}
-                </a>
-              );
-            })}
-            <a
-              href="https://github.com/daski-io"
-              target="_blank"
-              rel="noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 7,
-                padding: '0 12px',
-                height: 32,
-                color: 'var(--pro-text-dim)',
-                borderBottom: 'none',
-                fontFamily: 'var(--font-sans)',
-                fontSize: 14,
-                fontWeight: 500,
-                letterSpacing: '-0.005em',
-                textDecoration: 'none',
-              }}
-            >
-              <span>GitHub</span>
-              <Icon name="external" size={12} />
-            </a>
-          </nav>
+    <header className="site hd">
+      <div className="wrap hd-row">
+        <div className="hd-left">
+          <a className="hd-logo" href="/" aria-label="Daski home"><Logo size={20} /></a>
+          <nav className="hd-nav" aria-label="Main"><NavLinks pathname={pathname} /></nav>
         </div>
-
-        {/* Desktop utility cluster (network switch).
-            On mobile this collapses behind the hamburger and the switch
-            reappears inside the slide-down panel. */}
-        <div className="dk-desktop-only" style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+        <div className="hd-right">
           <NetworkSwitch network={network} pathname={pathname} />
-        </div>
-
-        {/* Mobile hamburger toggle */}
-        <button
-          className="dk-mobile-only"
-          aria-label={open ? 'Close menu' : 'Open menu'}
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-          style={{
-            display: 'none',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 36,
-            height: 36,
-            borderRadius: 8,
-            cursor: 'pointer',
-            background: 'transparent',
-            border: '1px solid var(--pro-border)',
-            color: 'var(--pro-text)',
-          }}
-        >
-          <Icon name={open ? 'close' : 'menu'} size={18} />
-        </button>
-      </div>
-
-      {/* Mobile menu panel */}
-      {open && (
-        <div
-          className="dk-mobile-only"
-          style={{
-            display: 'none',
-            flexDirection: 'column',
-            borderTop: '1px solid var(--pro-border)',
-            background: 'rgba(10,10,15,0.97)',
-            backdropFilter: 'blur(12px)',
-            WebkitBackdropFilter: 'blur(12px)',
-            padding: '14px 20px 20px',
-            gap: 4,
-            animation: 'dk-fadein 180ms cubic-bezier(0.2,0,0,1) both',
-          }}
-        >
-          {ITEMS.map((it) => {
-            const active = it.match ? it.match(pathname) : pathname === it.to;
-            return (
-              <a
-                key={it.to}
-                href={it.to}
-                style={{
-                  background: active ? 'var(--pro-surface)' : 'transparent',
-                  border: '1px solid ' + (active ? 'var(--pro-border-hi)' : 'transparent'),
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  padding: '12px 14px',
-                  borderRadius: 8,
-                  color: active ? 'var(--pro-text)' : 'var(--pro-text-dim)',
-                  fontFamily: 'var(--font-sans)',
-                  fontSize: 15,
-                  fontWeight: 500,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  textDecoration: 'none',
-                  borderBottom: '1px solid ' + (active ? 'var(--pro-border-hi)' : 'transparent'),
-                }}
-              >
-                <span>{it.label}</span>
-                {active && (
-                  <span
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: '50%',
-                      background: 'var(--mint-400)',
-                    }}
-                  />
-                )}
-              </a>
-            );
-          })}
-
-          <div
-            style={{
-              marginTop: 14,
-              paddingTop: 14,
-              borderTop: '1px solid var(--pro-border)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 12,
-            }}
+          <button
+            ref={menuButton}
+            className="hd-menu"
+            type="button"
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
           >
-            <NetworkSwitch network={network} pathname={pathname} size="md" />
-            <a
-              href="https://github.com/daski-io"
-              target="_blank"
-              rel="noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 10,
-                color: 'var(--pro-text-dim)',
-                borderBottom: 'none',
-                fontSize: 14,
-                padding: '4px 2px',
-              }}
-            >
-              <Icon name="github" size={16} />
-              <span>GitHub</span>
-            </a>
-          </div>
+            <Icon name={open ? 'close' : 'menu'} size={20} />
+          </button>
         </div>
-      )}
+      </div>
+      {open && <nav className="hd-panel" aria-label="Menu"><NavLinks pathname={pathname} /></nav>}
 
       {/* Strips under the nav, stacked in one style: a sales pause first, then the network. */}
       {salesPause && <SalesPauseBanner notice={salesPause} />}

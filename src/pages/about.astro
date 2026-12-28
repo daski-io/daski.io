@@ -1,0 +1,38 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { DemoBlock } from '../components/home/DemoBlock';
+import { OpenStandards } from '../components/home/OpenStandards';
+import { PAGE_METADATA } from '../lib/seo';
+---
+<BaseLayout {...PAGE_METADATA['/about']}>
+  <main class="site">
+    <div class="wrap">
+      <section class="story">
+        <div class="hero">
+          <h1>The marketplace where your AI agents <span class="hl">get the job done.</span></h1>
+          <p>Domains, mailboxes, company formation: real services bought, fulfilled and managed by software. Paid in USDC, settled on Base.</p>
+          <a class="btn btn-line" href="/agentic-procurement-protocol-whitepaper.pdf">Read the whitepaper</a>
+        </div>
+        {/* Nothing but the poster loads until the visitor presses play. The captions are part of the picture. */}
+        <video
+          class="film"
+          controls
+          playsinline
+          preload="none"
+          width="608"
+          height="1080"
+          poster="/assets/video/daski-explainer-poster.jpg"
+          src="/assets/video/daski-explainer.mp4"
+          aria-label="Daski explainer, 30 seconds, captioned"
+        ></video>
+      </section>
+    </div>
+    <div class="demo">
+      <DemoBlock client:visible />
+      <div class="wrap">
+        <p class="demo-note">Example purchase. The owner authorized this spending in advance. By default, your agent asks you to approve each quote.</p>
+      </div>
+    </div>
+    <div class="standards"><OpenStandards client:visible /></div>
+  </main>
+</BaseLayout>

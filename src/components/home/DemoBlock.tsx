@@ -21,6 +21,11 @@ export function DemoBlock() {
   const [step, setStep] = useState(0);
 
   useEffect(() => {
+    // With reduced motion the demo rests on its finished state.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setStep(TOTAL_STEPS);
+      return;
+    }
     const t = window.setInterval(() => {
       setStep((s) => (s + 1) % (TOTAL_STEPS + 1));
     }, 1500);

@@ -6,7 +6,9 @@ import {
   parseServiceIndex,
   providerDetailFromServices,
   providerPath,
+  providerIdentityUrl,
 } from '../src/lib/api.ts';
+import { ownershipDisclosure } from '../src/lib/ownership.ts';
 import { providerProfilePresentation } from '../src/lib/providerPresentation.ts';
 import { parseRailMetadata } from '../src/lib/railMetadata.ts';
 
@@ -73,13 +75,9 @@ test('takes the provider website from the catalog, never the API origin, and sho
   assert.equal(providerDetailFromServices([first, second], '41').providerWebsiteUrl, 'https://example-research.example/');
   assert.equal(providerDetailFromServices([first], '41').providerWebsiteUrl, null);
 
-  const [view, serviceDetails] = await Promise.all([
-    read('src/views/ProviderProfilePage.tsx'),
-    read('src/components/service/ProviderAndRailDetails.tsx'),
-  ]);
+  const view = await read('src/views/ProviderProfilePage.tsx');
   assert.doesNotMatch(view, /providerA2AUrl\}>Website/);
   assert.match(view, /provider\.providerWebsiteUrl \? \(/);
-  assert.match(serviceDetails, /service\.providerWebsiteUrl \? <ExternalLink href=\{service\.providerWebsiteUrl\} provided>Website<\/ExternalLink> : null/);
   assert.match(view, /rel=\{provided \? 'noreferrer nofollow' : 'noreferrer'\}/);
 });
 
@@ -158,23 +156,40 @@ test('renders no separate recovered figure', async () => {
   assert.doesNotMatch(view, /recovered/i);
   assert.match(
     view,
-    /label="Completion Rate"\s+value=\{reputationRate\(reputation\?\.completionRate \?\? null\)\}\s+\/>/,
+    /label: 'Completion rate', value: reputationRate\(reputation\?\.completionRate \?\? null\)/,
   );
 });
 
 test('serves provider details from the catalog and links them from services', async () => {
-  const [route, view, serviceDetails] = await Promise.all([
+  const [route, view, facts, record] = await Promise.all([
     read('src/pages/provider/[providerAgentId].astro'),
     read('src/views/ProviderProfilePage.tsx'),
-    read('src/components/service/ProviderAndRailDetails.tsx'),
+    read('src/components/service/ServiceFacts.tsx'),
+    read('src/components/service/ServiceTrackRecord.tsx'),
   ]);
 
   // Both reads address the instance's gateway target, never a module default.
   assert.match(route, /getProviderDetail\(target, providerAgentId\)/);
   assert.match(route, /getRailMetadata\(target\)/);
-  assert.match(view, /All-time Purchases/);
-  assert.match(view, /All-time Sales/);
-  assert.match(view, /services offered by this provider/);
-  assert.match(view, /recent purchases of this provider/);
-  assert.match(serviceDetails, />Provider details<\/InternalLink>/);
+  assert.deepEqual([...view.matchAll(/label: '([^']+)'/g)].map(([, label]) => label),
+    ['Purchases', 'Sales', 'Completion rate', 'Buyer satisfaction']);
+  assert.match(view, />Services<\/h2>/);
+  assert.match(view, />Recent purchases<\/h2>/);
+  assert.match(facts, /href=\{providerPath\(service\)\}/);
+  assert.match(record, /href=\{providerPath\(service\)\}>Seller profile →/);
+});
+
+test('finds the identity document beside the agent cards, under a hosted provider\'s own path', () => {
+  assert.equal(providerIdentityUrl('https://provider.example/agent-cards/lab.json'), 'https://provider.example/.well-known/agent.json');
+  assert.equal(providerIdentityUrl('https://hosted.example/p/7/agent-cards/hosted-service.json'), 'https://hosted.example/p/7/.well-known/agent.json');
+  assert.equal(providerIdentityUrl('https://provider.example/cards/lab.json'), null);
+});
+
+test('discloses founder ownership by the seller\'s own domain, never by its name', () => {
+  const said = "Blue T Group is owned by Daski's founder.";
+  assert.equal(ownershipDisclosure('https://provider.bluetgroup.com/agent-cards/mailboxes.json', 'Blue T Group'), said);
+  assert.equal(ownershipDisclosure('https://sandbox-provider.bluetgroup.com/agent-cards/mailboxes.json', 'Blue T Group'), said);
+  assert.equal(ownershipDisclosure('https://bluetgroup.com.example/agent-cards/x.json', 'Blue T Group'), null);
+  assert.equal(ownershipDisclosure('https://notbluetgroup.com/agent-cards/x.json', 'Blue T Group'), null);
+  assert.equal(ownershipDisclosure('not a url', 'Blue T Group'), null);
 });

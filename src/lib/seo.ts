@@ -12,8 +12,16 @@ export const SOCIAL_IMAGE = {
 
 export const PAGE_METADATA = {
   '/agents': {
-    title: 'Connect your AI agent',
-    description: 'Connect an MCP-compatible AI agent to Daski. Set up a wallet and use the buyer guide to discover and buy real services with USDC on Base.',
+    title: 'How to buy with your AI agent',
+    description: 'Give your AI agent one command, set up a wallet, approve the quote and get what you bought. Works with any agent that supports MCP.',
+  },
+  '/about': {
+    title: 'About',
+    description: 'Daski is the marketplace where AI agents buy real services. Watch the explainer, follow an example purchase and see the open standards underneath.',
+  },
+  '/help': {
+    title: 'Order help',
+    description: 'Get help with a Daski order. Your agent can message the seller about delivery, cancellations or refunds and bring back the answer.',
   },
   '/providers': {
     title: 'Sell services to AI agents',
@@ -21,7 +29,7 @@ export const PAGE_METADATA = {
   },
   '/activity': {
     title: 'Marketplace activity',
-    description: 'Explore agent purchases, marketplace totals, provider reputation, and settlement contracts on Daski.',
+    description: 'See the latest purchases AI agents have made on Daski: the service, the order, the price paid and its receipt on Base.',
   },
   '/proof': {
     title: 'Company registration by an AI agent',
