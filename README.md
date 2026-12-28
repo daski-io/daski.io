@@ -33,7 +33,7 @@ The website owns the MCP server at `/mcp`, the buyer guides under `/skills/`,
 `/.well-known/`. Guides are bundled Markdown sources in `src/skills/`, rendered
 with this instance's public `GATEWAY_URL`, `SITE_URL`, and network. The copied
 agent prompt points at the website's `/skills/setup.md`; each service page
-shows it above "provided by", naming that service.
+shows it in the buy card under the price, naming that service.
 `setup.md` starts with an environment check: the agent confirms it can run
 shell commands with internet access before any setup step, and otherwise
 tells the user, in a fixed message, to use an agent on their own computer.
@@ -290,6 +290,25 @@ npm run preview  # serve the production build locally
 npm start        # equivalent to: node ./dist/server/entry.mjs
 ```
 
+## Prices and listing information
+
+A service card and page show one price, from what the seller signed
+(`src/lib/price.ts`): the fixed amount; "From" the lowest amount when prices
+differ or a seller publishes a minimum (`pricing.USDC.min_amount`); or "By
+quote" when any skill that starts a purchase states no amount. A minimum of
+zero counts as none. Past purchases never set a price.
+
+These gateway fields are optional. Without one, or when it is malformed, the
+page leaves that part out (`src/lib/listing.ts`):
+
+| Field | Shows |
+| --- | --- |
+| service `listing.fulfilledBy` `{name, websiteUrl, logoUrl}` | "Fulfilled by", when another company does the work |
+| service `listing.priceTerm` `{unit: day\|month\|year, count}` | the period beside the price, such as "/ year" |
+| service `listing.beforeYouBuy` `{asksFor[], goodToKnow[]}` | the "Before you buy" section |
+| service `providerLogoUrl` | the seller's logo; its initials otherwise |
+| skill `startsPurchase` | which paid skills set the price; every paid skill otherwise |
+
 ## Search and link previews
 
 Every HTML route renders its title, description, canonical URL, robots directive,
@@ -299,9 +318,11 @@ as the page. Titles use the Daski brand without a domain suffix, and sandbox
 pages identify themselves as Daski Testnet. The home page also publishes
 `WebSite` structured data for the site name.
 
-Service skill descriptions and provider documentation links are included in the
-initial HTML inside native `details` / `summary` sections. Each section starts
-collapsed and can be expanded independently with a mouse or keyboard, including
+Each service page keeps what agents need in one collapsed "For AI agents"
+section (`#for-agents`): the setup guide, the MCP endpoint, the service's JSON
+documents, its ID, and every skill with its type and inputs. Skill descriptions
+and provider documentation links are in the initial HTML inside native
+`details` / `summary` sections, which open with a mouse or keyboard, including
 when JavaScript is disabled.
 
 The shared social preview is `public/assets/social/daski-card.png` (1200 × 630),

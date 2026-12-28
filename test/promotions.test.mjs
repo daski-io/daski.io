@@ -20,7 +20,7 @@ import {
   promotionStateNote,
   promotionStats,
   promotionSubtitle,
-  promotionTeaserParts,
+  promotionTeaserText,
   showsBrowseServices,
   spotStates,
   spotSummary,
@@ -200,7 +200,8 @@ test('presents the launch promotion in the approved copy', () => {
   assert.deepEqual(spotStates(view).slice(0, 7), ['sent', 'sent', 'sent', 'in_progress', 'in_progress', 'open', 'open']);
   assert.equal(spotStates(view).length, 25);
   assert.equal(spotSummary(view), '3 sent, 2 in progress, 20 open, of 25 spots.');
-  assert.deepEqual(promotionTeaserParts(view), ['100% back on your first order', 'up to 10 USDC', '20 of 25 spots left']);
+  assert.equal(promotionTeaserText(view), '100% back on your first order, up to 10 USDC');
+  assert.equal(promotionTeaserText({ ...view, status: 'full' }), '100% back on your first order, up to 10 USDC (all spots claimed)');
 
   const description = promotionDescription(view);
   assert.equal(
@@ -260,7 +261,7 @@ test('other wallet rules drop the first-order wording', () => {
     'Buy an eligible service on Daski. When the provider completes your order, Daski sends 100% of the amount you paid back to the wallet that paid, up to 10 USDC.',
   );
   assert.deepEqual(promotionStats(view)[1], { label: 'maximum', value: 'Up to 10 USDC', hint: 'per wallet' });
-  assert.equal(promotionTeaserParts(view)[0], '100% back on an eligible order');
+  assert.equal(promotionTeaserText(view), '100% back on an eligible order, up to 10 USDC');
   assert.doesNotMatch(promotionDescription(view) + promotionLlmsLine(view, 'https://daski.io'), /first/);
 });
 

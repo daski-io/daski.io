@@ -57,11 +57,14 @@ test('renders legal revision metadata once through the shared layout', async () 
   }
 });
 
-test('links every canonical legal route from the global footer', async () => {
+test('links the terms and privacy policy from the footer, and the hosted terms from section 7', async () => {
   const footer = await read('src/components/Footer.tsx');
   assert.match(footer, /<a href="\/terms-of-use">Terms of Use<\/a>/);
   assert.match(footer, /<a href="\/privacy-policy">Privacy Policy<\/a>/);
-  assert.match(footer, /<a href="\/hosted-provider-terms">Hosted Provider Terms<\/a>/);
+  // Section 7 of the Terms links the Hosted Provider Terms, which concern hosted providers only.
+  assert.doesNotMatch(footer, /hosted-provider-terms/);
+  const terms = await read('src/content/legal/terms-of-use.md');
+  assert.match(terms, /^## 7\. Hosted Providers\n\n.*under the \[Hosted Provider Terms\]\(\/hosted-provider-terms\)\./m);
 });
 
 test('discloses hosted provider signing, delivery, returns, default terms and data', async () => {
@@ -124,14 +127,11 @@ test('discloses promotion cash back as a Daski-funded payment, not a refund', as
   assert.match(privacy, /A promotion page may list each qualifying order's settlement transaction and its cash back transaction, without names\./);
 });
 
-test('exposes marketplace and provider legal links on service details', async () => {
-  const [api, serviceDetail, providerDetails] = await Promise.all([
+test('service pages link the seller terms and label Daski pages as Daski’s', async () => {
+  const [api, folds] = await Promise.all([
     read('src/lib/api.ts'),
-    read('src/views/ServiceDetailPage.tsx'),
-    read('src/components/service/ProviderAndRailDetails.tsx'),
+    read('src/components/service/ServiceFolds.tsx'),
   ]);
-  const servicePresentation = `${serviceDetail}\n${providerDetails}`;
-
   for (const field of [
     'marketplaceTermsUrl',
     'marketplacePrivacyUrl',
@@ -140,25 +140,20 @@ test('exposes marketplace and provider legal links on service details', async ()
     'providerPrivacyUrl',
   ]) {
     assert.match(api, new RegExp(`${field}: string`));
-    assert.match(servicePresentation, new RegExp(`service\\.legal\\.${field}`));
   }
+  assert.match(folds, /href=\{service\.legal\.providerTermsUrl\} rel="noreferrer nofollow">\{owns\.terms \? 'Seller terms' : 'Daski Terms of Use'\}/);
+  assert.match(folds, /href=\{service\.legal\.providerPrivacyUrl\} rel="noreferrer nofollow">\{owns\.privacy \? 'Seller privacy' : 'Daski Privacy Policy'\}/);
 });
 
 test('links gateway-supplied provider details without a secondary card lookup', async () => {
-  const [api, providerDetails] = await Promise.all([
+  const [api, facts, folds] = await Promise.all([
     read('src/lib/api.ts'),
-    read('src/components/service/ProviderAndRailDetails.tsx'),
+    read('src/components/service/ServiceFacts.tsx'),
+    read('src/components/service/ServiceFolds.tsx'),
   ]);
   assert.match(api, /agentCardUrl: httpsUrl\(item\.agentCardUrl/);
   assert.doesNotMatch(api, /parseProviderAgentUri|fetchProviderCard/);
-  assert.match(providerDetails, /href=\{service\.agentCardUrl\}>Service card<\/ExternalLink>/);
-  assert.match(api, /export function providerPath/);
-  assert.match(providerDetails, /href=\{providerPath\(service\)\}>Provider details<\/InternalLink>/);
-  assert.doesNotMatch(providerDetails, /Provider origin/);
-  assert.ok(
-    providerDetails.indexOf('>Service card</ExternalLink>')
-      < providerDetails.indexOf('>Provider Terms</ExternalLink>'),
-    'Service card must appear before Provider Terms',
-  );
-  assert.doesNotMatch(providerDetails, /Contracting party:/);
+  assert.match(facts, /href=\{providerPath\(service\)\}/);
+  assert.match(folds, /href=\{service\.agentCardUrl\}/);
+  assert.match(folds, /href=\{identityUrl\}/);
 });

@@ -54,18 +54,22 @@ if (provider && target) {
   canonicalUrl={provider ? canonicalPageUrl(providerPath(provider), network.siteUrl) : undefined}
   noindex={!provider}
 >
-  {provider ? (
-    <ProviderProfilePage
-      provider={provider}
-      metadata={metadata}
-      explorerUrl={view.explorerUrl}
-      chainDataUnavailable={chainDataUnavailable}
-    />
-  ) : (
-    <div style="padding: 88px 32px 48px; max-width: 1280px; margin: 0 auto;">
-      <h1 style="color: var(--pro-text); font-size: 32px;">{unavailable ? 'Provider temporarily unavailable' : 'Provider not found'}</h1>
-      <p style="color: var(--pro-text-dim);">{error ?? 'No provider with that agent ID.'}</p>
-      <a href="/" style="color: var(--mint-400);">← Back to services</a>
-    </div>
-  )}
+  <main class="site">
+    {provider ? (
+      <ProviderProfilePage
+        provider={provider}
+        metadata={metadata}
+        explorerUrl={view.explorerUrl}
+        chainDataUnavailable={chainDataUnavailable}
+      />
+    ) : (
+      <div class="wrap">
+        <a class="back" href="/">← All services</a>
+        <div class="svcp">
+          <div class="svcp-title"><h1>{unavailable ? 'Provider temporarily unavailable' : 'Provider not found'}</h1></div>
+          <p class="svcp-lead">{error ?? 'No provider with that agent ID.'}</p>
+        </div>
+      </div>
+    )}
+  </main>
 </BaseLayout>

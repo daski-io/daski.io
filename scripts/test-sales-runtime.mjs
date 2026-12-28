@@ -95,7 +95,7 @@ try {
   const paused = scenario === 'paused';
   const banner = `Sales paused Sales are paused until ${untilText}. New quotes and purchases resume then. Orders already paid continue normally.`;
   // Every page shows it once, from the shared layout: first under the nav, then the testnet strip, in the strip's style.
-  const pages = ['/', `/service/${service.serviceId}`, `/provider/${service.providerAgentId}`, '/agents', '/providers', '/activity',
+  const pages = ['/', `/service/${service.serviceId}`, `/provider/${service.providerAgentId}`, '/agents', '/providers', '/activity', '/about', '/help',
     '/promo/launch', '/proof', '/brand-assets', '/terms-of-use', '/privacy-policy', '/hosted-provider-terms', '/no-such-page'];
   for (const path of pages) {
     const response = await fetch(siteUrl + path);

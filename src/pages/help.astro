@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { CopyPrompt } from '../components/CopyPrompt';
+import { PAGE_METADATA } from '../lib/seo';
+---
+<BaseLayout {...PAGE_METADATA['/help']}>
+  <main class="site">
+    <div class="wrap">
+      <section class="hero">
+        <h1>Order help</h1>
+        <p>Your agent can message the seller about an order and bring back the answer. Paste this where you placed the order, then say what's wrong.</p>
+      </section>
+      <div class="narrow">
+        <CopyPrompt client:load text="Contact the seller about my order and check for a reply." />
+        <p class="body help-role">
+          The seller handles delivery, cancellations and refunds under its own terms. Daski runs the marketplace. It doesn't perform the service or pay refunds. <a href="/terms-of-use">Daski's role →</a>
+        </p>
+        <section class="sec sec-folds">
+          <details class="fold">
+            <summary>For AI agents</summary>
+            <div class="fold-in">
+              <div class="t-box">
+                <table class="t">
+                  <thead>
+                    <tr><th scope="col" style="width: 42%">MCP tool</th><th scope="col" style="width: 58%">What it does</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row"><code>daski_contact_order_support</code></th>
+                      <td>Sends <code>request: {'{requestId, message}'}</code>, signed by the paying wallet. The receipt includes a <code>reviewId</code>.</td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><code>daski_get_order_status</code></th>
+                      <td>The seller's latest answer is in <code>operations.support.lastReply</code>.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <a class="link" href="/skills/orders.md#contact-support">Support guide →</a>
+            </div>
+          </details>
+        </section>
+      </div>
+    </div>
+  </main>
+</BaseLayout>

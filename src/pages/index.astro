@@ -2,9 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { Hero } from '../components/home/Hero';
 import { ServicesDirectory } from '../components/home/ServicesDirectory';
-import { DemoBlock } from '../components/home/DemoBlock';
-import { OpenStandards } from '../components/home/OpenStandards';
-import { BottomCTAs } from '../components/home/BottomCTAs';
+import { AgentPromptSection } from '../components/AgentPromptSection';
 import { PromotionTeaser } from '../components/home/PromotionTeaser';
 import { getServices, serviceCardData, type ServiceCardData } from '../lib/api';
 import { gatewayTarget, networkConfig, networkView } from '../lib/network';
@@ -34,19 +32,25 @@ if (target) {
 const promotion = await promotionRequest;
 ---
 <BaseLayout>
-  {/* The hero and the promotion teaser are static HTML. Only the directory
-      filter needs JavaScript on load; the demo, the standards diagram, and
-      the prompt copy button hydrate once they scroll into view. */}
-  <Hero network={view} />
-  {promotion && <PromotionTeaser promotion={promotion} />}
-  <ServicesDirectory
-    client:load
-    services={services}
-    configured={target !== null}
-    loading={false}
-    error={error}
-  />
-  <DemoBlock client:visible />
-  <OpenStandards client:visible />
-  <BottomCTAs client:visible gatewayUrl={view.gatewayUrl} siteUrl={view.siteUrls[view.id]} />
+  {/* The hero and the promotion strip are static HTML. Only the directory
+      filter needs JavaScript on load; the copy button hydrates once it
+      scrolls into view. */}
+  <main class="site">
+    <div class="wrap">
+      <Hero />
+      {promotion && <PromotionTeaser promotion={promotion} />}
+      <ServicesDirectory client:load services={services} configured={target !== null} error={error} />
+      {view.gatewayUrl && (
+        <section class="command">
+          <AgentPromptSection
+            client:visible
+            placement="home"
+            gatewayUrl={view.gatewayUrl}
+            siteUrl={view.siteUrls[view.id]}
+            intro="Give your favorite agent this command and tell it what you need. It will get you a quote and give you all the details before you commit."
+          />
+        </section>
+      )}
+    </div>
+  </main>
 </BaseLayout>

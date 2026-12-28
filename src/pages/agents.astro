@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { AgentPromptSection } from '../components/AgentPromptSection';
 import { PAGE_METADATA } from '../lib/seo';
 import { AgentsPage } from '../views/AgentsPage';
 import { networkConfig } from '../lib/network';
@@ -9,5 +10,14 @@ const { gatewayUrl, siteUrl } = networkConfig();
 <BaseLayout
   {...PAGE_METADATA['/agents']}
 >
-  <AgentsPage client:load gatewayUrl={gatewayUrl} siteUrl={siteUrl} />
+  <main class="site">
+    <div class="wrap">
+      <AgentsPage />
+      {gatewayUrl && (
+        <section class="command command-near">
+          <AgentPromptSection client:load placement="agents" gatewayUrl={gatewayUrl} siteUrl={siteUrl} />
+        </section>
+      )}
+    </div>
+  </main>
 </BaseLayout>

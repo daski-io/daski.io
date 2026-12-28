@@ -185,7 +185,7 @@ try {
   if (testnet) assert.match(home.description, /test USDC/);
   const titles = new Set([home.title]);
   const descriptions = new Set([home.description]);
-  for (const path of ['/agents', '/providers', '/activity', '/proof', '/brand-assets', '/terms-of-use', '/privacy-policy', '/hosted-provider-terms']) {
+  for (const path of ['/agents', '/providers', '/activity', '/about', '/help', '/proof', '/brand-assets', '/terms-of-use', '/privacy-policy', '/hosted-provider-terms']) {
     const result = await page(path);
     assert.ok(!titles.has(result.title), `Duplicate title: ${path}`);
     assert.ok(!descriptions.has(result.description), `Duplicate description: ${path}`);
@@ -213,22 +213,29 @@ try {
     assert.match(detail.description, /^Research & analysis for "samples"\./);
     // Fetch reads the server response without JavaScript. Every skill's full
     // description and documentation link must be HTML content, not just
-    // serialized island props, inside an independently collapsed disclosure.
-    const disclosures = [...detail.html.matchAll(/<details\b[^>]*>[\s\S]*?<\/details>/g)].map(([html]) => html);
-    // Listings, then owner actions, then free skills, each its own table.
+    // serialized island props, inside a collapsed disclosure of its own.
+    const agentsAt = detail.html.search(/<details\b[^>]*id="for-agents"/);
+    assert.ok(agentsAt !== -1, 'For AI agents section');
+    assert.doesNotMatch(detail.html, /<details\b[^>]*\sopen(?:[\s=>])/, 'every section starts closed');
+    const forAgents = detail.html.slice(agentsAt);
+    const agentsText = visibleText(forAgents);
+    for (const value of [`${origin}/skills/setup.md`, `${origin}/mcp`, service.serviceId]) assert.ok(agentsText.includes(value), value);
+    assert.ok(forAgents.includes(`href="${service.agentCardUrl}"`), 'service specification link');
+    const disclosures = new Map([...forAgents.matchAll(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/g)]
+      .map(([, html]) => [html.match(/<small>([^<]+)<\/small><\/th>/)?.[1], html]));
     const rows = [
-      ...service.skills.map(skill => ({ id: skill.skillId, ...skill.presentation })),
-      ...service.ownerActions.map(action => ({ id: action.actionId, ...action })),
-      ...service.freeSkills.map(skill => ({ id: skill.skillId, ...skill })),
+      ...service.skills.map(skill => ({ id: skill.skillId, ...skill.presentation, type: 'Paid' })),
+      ...service.ownerActions.map(action => ({ id: action.actionId, ...action, type: action.destructive ? 'Owner, free, destructive' : 'Owner, free' })),
+      ...service.freeSkills.map(skill => ({ id: skill.skillId, ...skill, type: 'Free check' })),
     ];
     assert.ok(service.ownerActions.length > 0 && service.freeSkills.length > 0);
-    assert.equal(disclosures.length, rows.length);
-    for (const [index, row] of rows.entries()) {
-      const disclosure = disclosures[index];
-      assert.doesNotMatch(disclosure.match(/^<details\b[^>]*>/)[0], /\bopen(?:[\s=>])/);
-      assert.match(disclosure, /<summary\b/);
-      assert.ok(visibleText(disclosure.split('</summary>')[0]).includes(row.id), row.id);
-      const content = disclosure.split('</summary>')[1];
+    assert.equal(disclosures.size, rows.length);
+    for (const row of rows) {
+      const html = disclosures.get(row.id);
+      assert.ok(html, row.id);
+      assert.ok(visibleText(html).includes(row.type), `${row.id}: ${row.type}`);
+      assert.match(html, /<details><summary\b/);
+      const content = html.split('</summary>')[1];
       if (row.description !== null) {
         assert.ok(visibleText(content).includes(row.description.replace(/\s+/g, ' ')), row.id);
       }
@@ -239,20 +246,16 @@ try {
         assert.equal(links.length, 0, row.id);
       }
     }
-    const pageText = visibleText(detail.html);
-    for (const kicker of ['skills offered', 'owner actions', 'free skills']) {
-      assert.ok(pageText.toLowerCase().includes(kicker), kicker);
-    }
     // A free skill that declares a file input says so: the field, its types and size, and how to send the file.
     const fileSkill = service.freeSkills.find(skill => skill.fileInputs?.length);
     assert.ok(fileSkill);
-    const fileRows = disclosures.filter(html => visibleText(html).includes('File upload:'));
-    assert.equal(fileRows.length, 1);
-    assert.ok(visibleText(fileRows[0].split('</summary>')[0]).includes(fileSkill.skillId));
-    assert.ok(visibleText(fileRows[0]).includes('provider A2A · file upload'));
-    assert.ok(visibleText(fileRows[0]).includes(
-      'File upload: photoUrl takes an HTTPS link to the file or the file itself (image/jpeg, image/png; up to 10 MB).'));
-    assert.ok(visibleText(fileRows[0]).includes('Attach the file to the daski_call_free_skill MCP tool, or use daski free-skill --file.'));
+    const fileRows = [...disclosures].filter(([, html]) => visibleText(html).includes('File upload:'));
+    assert.deepEqual(fileRows.map(([id]) => id), [fileSkill.skillId]);
+    const fileText = visibleText(fileRows[0][1]);
+    assert.ok(fileText.includes(
+      'File upload: photoUrl takes an HTTPS link to the file or the file itself (image/jpeg, image/png; up to 10 MB).'), fileText);
+    assert.ok(fileText.includes('Attach the file to the daski_call_free_skill MCP tool, or use daski free-skill --file .')
+      || fileText.includes('Attach the file to the daski_call_free_skill MCP tool, or use daski free-skill --file.'), fileText);
     const provider = await page(`/provider/${service.providerAgentId}`);
     assert.match(provider.title, /services and reputation/);
     await page(`/service/${missingId}`, 404);
@@ -362,9 +365,9 @@ try {
     } else {
       assert.ok(home.html.includes('href="/promo/launch"'));
       const homeText = visibleText(home.html);
-      assert.ok(homeText.includes('Launch promotion 100% back on your first order · up to 10 USDC · 20 of 25 spots left See promotion'), homeText.slice(0, 1200));
-      assert.ok(homeText.indexOf('real services') < homeText.indexOf('See promotion'), 'The teaser sits under the hero');
-      assert.ok(homeText.indexOf('See promotion') < homeText.indexOf('live services'), 'The teaser sits above the directory');
+      assert.ok(homeText.includes('100% back on your first order, up to 10 USDC'), homeText.slice(0, 1200));
+      assert.ok(homeText.indexOf('real services') < homeText.indexOf('100% back on'), 'The teaser sits under the hero');
+      assert.ok(homeText.indexOf('100% back on') < homeText.indexOf('Sold by'), 'The teaser sits above the directory');
       assert.ok(llms.includes(`Current promotion: Launch promotion. 100% cash back in USDC on a buyer's first eligible order, up to 10 USDC, until Dec 31, 2026, 23:59 UTC. Eligible offers and terms: ${origin}/promo/launch\n`));
       assert.equal(llms.split('\n').filter(line => line.includes('/promo/')).length, 1);
     }

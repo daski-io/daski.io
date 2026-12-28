@@ -73,6 +73,18 @@ export function relativeTime(value: string, now = Date.now()): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+/** The same age in words, for the tables: "31 days ago". */
+export function timeAgo(value: string, now = Date.now()): string {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return value;
+  const minutes = Math.max(0, Math.floor((now - timestamp) / 60_000));
+  const words = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'} ago`;
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return words(minutes, 'minute');
+  if (minutes < 24 * 60) return words(Math.floor(minutes / 60), 'hour');
+  return words(Math.floor(minutes / (24 * 60)), 'day');
+}
+
 // Serializable slice of the chain metadata that the activity page renders.
 // Passing this to the island instead of the full metadata keeps the
 // hydration payload to the rows on screen rather than every reputation block.
@@ -85,12 +97,30 @@ export interface ActivityRow extends PublicMarketplacePurchase {
 export interface ActivityView {
   network: string;
   chainId: number;
-  contracts: StandardRailMetadata['contracts'];
   safeBlock: string | null;
   serviceCount: number;
   totalPaid: string;
   transactionCount: string;
   purchases: ActivityRow[];
+}
+
+/** A purchase as the tables show it: which service, what was ordered, and the payment. */
+export function purchaseRow({ outcome, ...purchase }: MarketplacePurchase): ActivityRow {
+  return {
+    ...purchase,
+    serviceId: outcome.serviceId,
+    serviceName: purchase.serviceName ?? outcome.service.name,
+    skillName: purchase.skillName ?? (outcome.outcomeId === purchase.outcomeId
+      ? outcome.skill.name
+      : purchase.outcomeId === 'unknown' ? 'Unknown skill' : purchase.outcomeId),
+  };
+}
+
+/** The latest purchases of one service, newest first. */
+export function servicePurchaseRows(metadata: StandardRailMetadata, serviceId: string): ActivityRow[] {
+  return marketplacePresentation(metadata).purchases
+    .filter((purchase) => purchase.outcome.serviceId.toLowerCase() === serviceId.toLowerCase())
+    .map(purchaseRow);
 }
 
 export const ACTIVITY_ROW_LIMIT = 50;
@@ -103,18 +133,10 @@ export function activityView(
   return {
     network: metadata.network,
     chainId: metadata.chainId,
-    contracts: metadata.contracts,
     safeBlock: presentation.safeBlock,
     serviceCount: presentation.serviceCount,
     totalPaid: presentation.totalPaid,
     transactionCount: presentation.transactionCount,
-    purchases: presentation.purchases.slice(0, limit).map(({ outcome, ...purchase }) => ({
-      ...purchase,
-      serviceId: outcome.serviceId,
-      serviceName: purchase.serviceName ?? outcome.service.name,
-      skillName: purchase.skillName ?? (outcome.outcomeId === purchase.outcomeId
-        ? outcome.skill.name
-        : purchase.outcomeId === 'unknown' ? 'Unknown skill' : purchase.outcomeId),
-    })),
+    purchases: presentation.purchases.slice(0, limit).map(purchaseRow),
   };
 }

@@ -6,6 +6,8 @@ import {
   activityView,
   marketplacePresentation,
   relativeTime,
+  servicePurchaseRows,
+  timeAgo,
 } from '../src/lib/marketplacePresentation.ts';
 import { parseRailMetadata } from '../src/lib/railMetadata.ts';
 
@@ -65,52 +67,39 @@ test('derives marketplace totals and public purchase rows from the new rail', ()
 test('retains the established marketplace hierarchy while using rail data', async () => {
   const root = new URL('../', import.meta.url);
   const read = (path) => readFile(new URL(path, root), 'utf8');
-  const [activity, service, hero, details, skills, directory] = await Promise.all([
+  const [activity, facts, folds, skills, directory, table] = await Promise.all([
     read('src/views/ActivityPage.tsx'),
-    read('src/views/ServiceDetailPage.tsx'),
-    read('src/components/service/ServiceHero.tsx'),
-    read('src/components/service/ProviderAndRailDetails.tsx'),
+    read('src/components/service/ServiceFacts.tsx'),
+    read('src/components/service/ServiceFolds.tsx'),
     read('src/components/service/ServiceSkillsTable.tsx'),
     read('src/components/home/ServicesDirectory.tsx'),
+    read('src/components/PurchasesTable.tsx'),
   ]);
 
   assert.match(activity, /What&apos;s happening on/);
-  assert.match(activity, /The numbers\./);
-  assert.match(activity, /Latest agent transactions\./);
-  assert.match(activity, /The chain underneath\./);
-  assert.match(service, /ServiceHero/);
-  assert.match(service, /ServiceSkillsTable/);
-  assert.match(service, /ProviderAndRailDetails/);
-  assert.match(hero, /service\.turnaroundEstimate/);
-  assert.match(
-    directory,
-    /title=\{service\.turnaroundEstimate\}[\s\S]*maxWidth: '25ch'[\s\S]*textOverflow: 'ellipsis'[\s\S]*whiteSpace: 'nowrap'[\s\S]*\{service\.turnaroundEstimate\}/,
-  );
-  assert.match(hero, /service\.jurisdictions/);
-  assert.match(details, /service\.legal\.providerTermsUrl/);
-  assert.match(details, /service\.providerAgentId/);
-  assert.match(skills, /service\.skills\.map/);
-  assert.doesNotMatch(details, /The payment route\.|Outcome splitter|listing manifest/i);
-  assert.match(activity, /buyerDisplay/);
-  assert.doesNotMatch(hero, /signed delivery deadline|x402-v2|exact-evm|bindingProfile/i);
-  assert.doesNotMatch(skills, /signed deadline|exact-evm|bindingProfile/i);
-  const rowsSource = activity.match(/const rows = contracts \? \[([\s\S]*?)\] : \[\];/);
-  assert.ok(rowsSource, 'Activity contract rows were not found');
-  const contractRows = [
-    ...rowsSource[1].matchAll(
-      /\{\s*name:\s*['"]([^'"]+)['"],\s*address:\s*contracts\.([A-Za-z]\w*)\s*\}/g,
-    ),
-  ].map(([, name, field]) => ({ name, field }));
-  assert.deepEqual(contractRows, [
-    { name: 'AgentIndex', field: 'agentIndex' },
-    { name: 'ProviderRegistry', field: 'providerRegistry' },
-    { name: 'ServiceRegistry', field: 'serviceRegistry' },
-    { name: 'ValidationRegistry', field: 'validationRegistry' },
-    { name: 'ReputationStorage', field: 'reputationStorage' },
-  ]);
-  assert.doesNotMatch(activity, /splitter/i);
+  assert.deepEqual([...activity.matchAll(/label: '([^']+)'/g)].map(([, label]) => label), ['Services', 'Purchases', 'Total spent']);
+  assert.match(activity, /Latest purchases/);
   assert.match(activity, /Chain data unavailable\./);
   assert.match(activity, /Showing the last verified projection/);
+  assert.match(activity, /No finalized paid activity yet\./);
+  // The settlement layer and its contracts are documented for agents, not shown to buyers.
+  assert.doesNotMatch(activity, /contracts|splitter|safe ?block/i);
+  assert.match(table, /explorerTx\(explorerUrl, row\.txHash\)/);
+
+  // Cards and service pages state the same four facts through the same helpers.
+  for (const source of [directory, facts]) {
+    for (const label of ['Price', 'Turnaround', 'Sold by', 'Fulfilled by']) assert.ok(source.includes(`<dt>${label}</dt>`), label);
+    assert.match(source, /priceLabel\(service\.price\)/);
+    assert.match(source, /turnaroundLabel\(service\.turnaroundEstimate\)/);
+    assert.match(source, /fulfilledBy && \(/);
+  }
+  for (const label of ['Setup guide', 'MCP endpoint', 'Service specification (JSON)', 'Provider identity (JSON)', 'Service ID']) {
+    assert.ok(folds.includes(`<dt>${label}</dt>`), label);
+  }
+  assert.match(folds, /<details className="fold" id="for-agents">/);
+  for (const source of [facts, folds, skills]) {
+    assert.doesNotMatch(source, /signed (?:delivery )?deadline|x402-v2|exact-evm|bindingProfile|Outcome splitter/i);
+  }
 });
 
 test('flattens the activity view into serializable rows for the island', () => {
@@ -119,7 +108,7 @@ test('flattens the activity view into serializable rows for the island', () => {
 
   assert.equal(view.chainId, 84532);
   assert.equal(view.network, metadata.network);
-  assert.deepEqual(view.contracts, metadata.contracts);
+  assert.ok(!('contracts' in view), 'the page shows no contracts');
   assert.equal(view.serviceCount, 1);
   assert.equal(view.purchases.length, 1);
   const [row] = view.purchases;
@@ -168,4 +157,23 @@ test('shows the marketplace total spent rounded to two decimals', () => {
     outcomes: [outcome('domain', reputation({ totalPaid: '12345678' }))],
   });
   assert.equal(presented.totalPaid, '12.35');
+});
+
+test('writes ages in words', () => {
+  const now = Date.parse('2026-08-17T12:00:00.000Z');
+  assert.equal(timeAgo('2026-08-17T11:59:30.000Z', now), 'just now');
+  assert.equal(timeAgo('2026-08-17T11:59:00.000Z', now), '1 minute ago');
+  assert.equal(timeAgo('2026-08-17T09:00:00.000Z', now), '3 hours ago');
+  assert.equal(timeAgo('2026-08-16T12:00:00.000Z', now), '1 day ago');
+  assert.equal(timeAgo('2026-07-17T12:00:00.000Z', now), '31 days ago');
+  assert.equal(timeAgo('unknown', now), 'unknown');
+});
+
+test('lists the purchases of one service only', () => {
+  const metadata = parseRailMetadata(structuredClone(chainFixture));
+  const [outcome] = metadata.outcomes;
+  const rows = servicePurchaseRows(metadata, outcome.serviceId.toUpperCase().replace('0X', '0x'));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].skillName, 'Register Domain');
+  assert.deepEqual(servicePurchaseRows(metadata, `0x${'00'.repeat(32)}`), []);
 });

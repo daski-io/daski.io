@@ -1,8 +1,16 @@
 import { parseRailMetadata } from './railMetadata.ts';
-import { atomicUsdc, reputationRate } from './displayFormat.ts';
+import { atomicUsdc, reputationRate, shortDescription } from './displayFormat.ts';
 import { recoveredAsCompleted } from './recoveredAsCompleted.ts';
 import { assertGatewayChain } from './chains.ts';
 import { optionalFileInputs, type FreeSkillFileInput } from './fileInputs.ts';
+import {
+  optionalHttpsUrl,
+  optionalListing,
+  skillInputs,
+  type ListingInfo,
+  type SkillInputs,
+} from './listing.ts';
+import { servicePrice, type ServicePrice } from './price.ts';
 
 export { atomicUsdc, formatDuration, reputationRate } from './displayFormat.ts';
 
@@ -97,13 +105,19 @@ export interface PublicSkill {
   description: string;
   tags: string[];
   documentationUrl: string;
-  basePrice: string | null;
   fixedAmountAtomic: string | null;
-  variable: boolean;
+  /** The least a quoted skill costs, from `pricing.USDC.min_amount`; null when none is stated. */
+  minimumAmountAtomic: string | null;
+  /** Whether the skill starts a purchase, rather than following one up; null when the gateway does not say. */
+  startsPurchase: boolean | null;
+  inputs: SkillInputs;
   paymentRequired: boolean;
   acceptingNewOrders: boolean;
   fulfillmentMode: 'automated' | 'human' | 'hybrid';
   assetType: string | null;
+  /** Only the owner of an asset bought here can use the skill. */
+  ownerOnly: boolean;
+  destructive: boolean;
   splitterAddress: string | null;
 }
 
@@ -151,16 +165,15 @@ export interface PublicService {
    * A2A origin (its API).
    */
   providerWebsiteUrl: string | null;
+  /** The seller's logo, from its registration file's `image` as the gateway reads it; null when it names none. */
+  providerLogoUrl: string | null;
   providerName: string;
   serviceSlug: string;
   serviceVersion: string;
   acceptingNewOrders: boolean;
   legal: PublicServiceLegal;
-  pricing: {
-    currency: string;
-    basePrice: string | null;
-    variable: boolean;
-  };
+  price: ServicePrice;
+  listing: ListingInfo;
   skills: PublicSkill[];
   ownerActions: PublicOwnerAction[];
   freeSkills: PublicFreeSkill[];
@@ -212,7 +225,6 @@ export function reputationTiles(stats: ReputationStats): ReputationTile[] {
   const rates = reputationRates(stats);
   return [
     { label: 'Purchases', value: String(rates.purchases) },
-    { label: 'Completed', value: stats.completed },
     { label: 'Completion rate', value: reputationRate(rates.completionRate) },
     { label: 'Buyer satisfaction', value: reputationRate(rates.buyerSatisfaction) },
     ...(stats.refundedAmount !== null
@@ -230,6 +242,8 @@ export interface ProviderDetail {
   providerA2AUrl: string;
   /** The provider's website, from the first of its services that names one. */
   providerWebsiteUrl: string | null;
+  /** The provider's logo, from the first of its services that names one. */
+  providerLogoUrl: string | null;
   agentCardUrl: string;
   legal: PublicServiceLegal;
   services: PublicService[];
@@ -336,19 +350,6 @@ function httpsUrl(value: unknown, label: string): string {
   return parsed.toString();
 }
 
-/**
- * An optional website: an https address without credentials or fragment, or
- * null. A malformed one is shown as none rather than hiding the service.
- */
-function optionalWebsite(value: unknown): string | null {
-  if (value === undefined || value === null) return null;
-  try {
-    return httpsUrl(value, 'provider website');
-  } catch {
-    return null;
-  }
-}
-
 function nullableTimestamp(value: unknown, label: string): string | null {
   if (value === null) return null;
   const found = text(value, label, 64);
@@ -367,11 +368,23 @@ function parseLegal(value: unknown): PublicServiceLegal {
   };
 }
 
-function fixedUsdcAmount(pricingValue: unknown): string | null {
+// A quoted skill's minimum counts only when it is a real amount: "0" is how a
+// provider says it states none.
+function usdcAmounts(pricingValue: unknown): { fixed: string | null; minimum: string | null } {
   const pricing = record(pricingValue, 'skill pricing');
   const usdc = record(pricing.USDC, 'USDC pricing');
-  const amount = usdc.fixed_amount;
-  return typeof amount === 'string' && /^\d+$/.test(amount) ? amount : null;
+  const amount = (value: unknown) =>
+    typeof value === 'string' && /^\d{1,78}$/.test(value) ? value : null;
+  const minimum = amount(usdc.min_amount);
+  return {
+    fixed: amount(usdc.fixed_amount),
+    minimum: minimum !== null && BigInt(minimum) > 0n ? minimum : null,
+  };
+}
+
+function isDestructive(assetAction: unknown): boolean {
+  return typeof assetAction === 'object' && assetAction !== null
+    && (assetAction as Record<string, unknown>).effect === 'destructive';
 }
 
 function parsePublicSkill(value: unknown): PublicSkill {
@@ -383,7 +396,7 @@ function parsePublicSkill(value: unknown): PublicSkill {
     contract.paymentRequired,
     'skill paymentRequired',
   );
-  const fixedAmountAtomic = fixedUsdcAmount(contract.pricing);
+  const amounts = usdcAmounts(contract.pricing);
   const fulfillmentMode = text(
     contract.fulfillmentMode,
     'skill fulfillment mode',
@@ -405,9 +418,12 @@ function parsePublicSkill(value: unknown): PublicSkill {
       presentation.documentationUrl,
       'skill documentation URL',
     ),
-    basePrice: fixedAmountAtomic === null ? null : atomicUsdc(fixedAmountAtomic),
-    fixedAmountAtomic,
-    variable: paymentRequired && fixedAmountAtomic === null,
+    fixedAmountAtomic: amounts.fixed,
+    minimumAmountAtomic: amounts.minimum,
+    startsPurchase: typeof skill.startsPurchase === 'boolean' ? skill.startsPurchase : null,
+    inputs: skillInputs(contract.inputSchema),
+    ownerOnly: contract.requiresAssetOwnership === true,
+    destructive: isDestructive(contract.assetAction),
     paymentRequired,
     acceptingNewOrders: booleanValue(
       skill.acceptingNewOrders,
@@ -499,14 +515,6 @@ function parsePublicService(value: unknown): PublicService {
     throw new Error('gateway service skills are invalid');
   }
   const skills = item.skills.map(parsePublicSkill);
-  const paid = skills.filter((skill) => skill.paymentRequired);
-  const fixed = paid
-    .map((skill) => skill.fixedAmountAtomic)
-    .filter((amount): amount is string => amount !== null)
-    .map(BigInt);
-  const minimum = fixed.length === paid.length && fixed.length > 0
-    ? fixed.reduce((left, right) => left < right ? left : right)
-    : null;
   const legal = parseLegal(item.legal);
   return {
     gatewayRegistrationId: text(
@@ -530,7 +538,8 @@ function parsePublicService(value: unknown): PublicService {
       512,
     ),
     providerA2AUrl: httpsUrl(rail.origin, 'provider origin'),
-    providerWebsiteUrl: optionalWebsite(item.providerWebsiteUrl),
+    providerWebsiteUrl: optionalHttpsUrl(item.providerWebsiteUrl),
+    providerLogoUrl: optionalHttpsUrl(item.providerLogoUrl),
     providerName: legal.providerLegalName,
     serviceSlug: text(service.slug, 'service slug', 64),
     serviceVersion: text(service.version, 'service version', 32),
@@ -539,13 +548,8 @@ function parsePublicService(value: unknown): PublicService {
       'service acceptingNewOrders',
     ),
     legal,
-    pricing: {
-      currency: 'USDC',
-      basePrice: paid.length === 0
-        ? '0'
-        : minimum === null ? null : atomicUsdc(minimum.toString()),
-      variable: paid.some((skill) => skill.variable),
-    },
+    price: servicePrice(skills),
+    listing: optionalListing(item.listing),
     skills,
     ownerActions: optionalEntries(item.ownerActions, parseOwnerAction),
     // The service is refused above when its Agent Card URL is not credential-free HTTPS.
@@ -753,6 +757,7 @@ export function providerDetailFromServices(
     providerAddress: first.providerAddress,
     providerA2AUrl: first.providerA2AUrl,
     providerWebsiteUrl: owned.find((service) => service.providerWebsiteUrl !== null)?.providerWebsiteUrl ?? null,
+    providerLogoUrl: owned.find((service) => service.providerLogoUrl !== null)?.providerLogoUrl ?? null,
     agentCardUrl: first.agentCardUrl,
     legal: first.legal,
     services: owned,
@@ -803,58 +808,37 @@ export function providerPath(
 // The fields a catalog card renders. The home page passes these to its island
 // instead of full services so skill descriptions and legal metadata stay out
 // of the hydration payload.
-export type ServiceCardData = Pick<
+export interface ServiceCardData extends Pick<
   PublicService,
-  | 'serviceId' | 'name' | 'categoryFamily' | 'serviceType'
-  | 'turnaroundEstimate' | 'providerName' | 'pricing'
-> & { skills: Pick<PublicSkill, 'skillId' | 'paymentRequired'>[] };
+  | 'serviceId' | 'name' | 'categoryFamily' | 'turnaroundEstimate'
+  | 'providerName' | 'providerLogoUrl' | 'price'
+> {
+  description: string;
+  priceTerm: ListingInfo['priceTerm'];
+  fulfilledBy: ListingInfo['fulfilledBy'];
+}
 
 export function serviceCardData(service: PublicService): ServiceCardData {
   return {
     serviceId: service.serviceId,
     name: service.name,
+    description: shortDescription(service.serviceDescription),
     categoryFamily: service.categoryFamily,
-    serviceType: service.serviceType,
     turnaroundEstimate: service.turnaroundEstimate,
     providerName: service.providerName,
-    pricing: service.pricing,
-    skills: service.skills.map(({ skillId, paymentRequired }) => ({
-      skillId,
-      paymentRequired,
-    })),
+    providerLogoUrl: service.providerLogoUrl,
+    price: service.price,
+    priceTerm: service.listing.priceTerm,
+    fulfilledBy: service.listing.fulfilledBy,
   };
 }
 
-type PricedService = Pick<PublicService, 'pricing'> & {
-  skills: Pick<PublicSkill, 'paymentRequired'>[];
-};
-
-export function priceDisplay(service: PricedService) {
-  const paid = service.skills.filter((skill) => skill.paymentRequired);
-  if (paid.length === 0) return { value: 'free', unit: null };
-  return service.pricing.basePrice !== null && !service.pricing.variable
-    ? { value: service.pricing.basePrice, unit: 'USDC' }
-    : { value: 'variable', unit: 'USDC' };
-}
-
-export function priceRange(service: PricedService): string {
-  const price = priceDisplay(service);
-  return price.unit ? `${price.value} ${price.unit}` : price.value;
-}
-
-export function serviceChips(
-  service: { skills: Pick<PublicSkill, 'skillId'>[] },
-): string[] {
-  return service.skills.slice(0, 4).map((skill) => skill.skillId);
-}
-
-export function buyerDisplay(purchase: PublicMarketplacePurchase): string {
-  const name = purchase.buyerName?.trim();
-  if (name) return name;
-  if (purchase.buyerAgentId) return `agent#${purchase.buyerAgentId}`;
-  return shortAddress(purchase.payer, 8, 6);
-}
-
-export function shortAddress(value: string, head = 8, tail = 6): string {
-  return value.length > head + tail ? `${value.slice(0, head)}…${value.slice(-tail)}` : value;
+/**
+ * The provider's identity document, which sits beside the agent cards on its
+ * origin; a hosted provider's sits under its own path. Null when the card's
+ * address does not say where.
+ */
+export function providerIdentityUrl(agentCardUrl: string): string | null {
+  const base = /^(https:\/\/[^?#]+?)\/agent-cards\/[^/?#]+$/.exec(agentCardUrl)?.[1];
+  return base ? `${base}/.well-known/agent.json` : null;
 }

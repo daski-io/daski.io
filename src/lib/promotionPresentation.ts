@@ -189,13 +189,10 @@ export function promotionDescription(view: PromotionView): string {
     + `${view.spots} spots, ${utcDate(Date.parse(view.startsAt))} to ${utcDate(Date.parse(view.endsAt) - 1)} UTC.`;
 }
 
-/** The home page teaser's middle parts, between the name and "See promotion". */
-export function promotionTeaserParts(view: PromotionView): string[] {
-  return [
-    `${percentLabel(view.percentBps)} back on ${isFirstOrder(view) ? 'your first order' : 'an eligible order'}`,
-    `up to ${capLabel(view)}`,
-    view.status === 'full' ? 'all spots claimed' : `${view.open} of ${view.spots} spots left`,
-  ];
+/** The home page strip's text, between the name and "See promotion". */
+export function promotionTeaserText(view: PromotionView): string {
+  const offer = `${percentLabel(view.percentBps)} back on ${isFirstOrder(view) ? 'your first order' : 'an eligible order'}, up to ${capLabel(view)}`;
+  return view.status === 'full' ? `${offer} (all spots claimed)` : offer;
 }
 
 /**
