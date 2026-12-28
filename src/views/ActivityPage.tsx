@@ -73,7 +73,7 @@ export function ActivityPage({
     <>
       <section className="hero">
         <h1>What&apos;s happening on <span className="hl">the marketplace.</span></h1>
-        <p>Public marketplace activity: every purchase agents have made on Daski.</p>
+        <p>Public marketplace activity: the latest purchases agents have made on Daski.</p>
         {error && <DataStatus hasVerifiedData={view !== null} />}
       </section>
       <Stats

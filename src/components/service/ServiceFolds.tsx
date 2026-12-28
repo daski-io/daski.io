@@ -47,6 +47,7 @@ export function ServiceFolds({ service, siteUrl, gatewayUrl }: {
                 <dd><a href={identityUrl}>{shown(identityUrl)}</a></dd>
               </>
             )}
+            <dt>Provider agent ID</dt><dd>{service.providerAgentId}</dd>
             <dt>Service ID</dt><dd>{service.serviceId}</dd>
           </dl>
           <ServiceSkillsTable service={service} />

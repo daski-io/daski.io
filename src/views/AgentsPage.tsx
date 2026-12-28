@@ -1,5 +1,5 @@
 /** The steps of a purchase; the page adds the command below them. */
-export function AgentsPage() {
+export function AgentsPage({ chainName }: { chainName: string }) {
   return (
     <>
       <section className="hero">
@@ -14,7 +14,7 @@ export function AgentsPage() {
         <li>
           <h2>Set up a wallet, the first time only</h2>
           <p className="body">
-            Your agent pays in USDC, a digital dollar, on a network called Base. Use a wallet you
+            Your agent pays in USDC, a digital dollar, on a network called {chainName}. Use a wallet you
             already have, or let your agent set up a Circle wallet that you own through your email.
           </p>
         </li>
@@ -25,7 +25,7 @@ export function AgentsPage() {
             approval before it pays. You can also set a <a href="/skills/wallets.md">spending allowance</a>.
           </p>
           <p className="body">
-            If you&apos;re short, your agent tells you how much USDC to add to your wallet on Base.
+            If you&apos;re short, your agent tells you how much USDC to add to your wallet on {chainName}.
           </p>
         </li>
         <li>

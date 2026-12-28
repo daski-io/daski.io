@@ -117,3 +117,11 @@ test('order help hands over a command that is not counted as a setup copy', asyn
   }
   assert.match(copy, /if \(placement\) \{\s*void recordPromptCopy\(placement\);\s*sendPromptCopyToGa4\(\);\s*\}/);
 });
+
+test('link targets clear the header, broken logos hide, and prices may wrap', async () => {
+  const css = await read('src/styles/site.css');
+  assert.match(css, /\.site :is\(#directory, #for-agents\) \{ scroll-margin-top: 84px; \}/);
+  assert.match(css, /body:has\(\.hd \[role="status"\]\) \.site :is\(#directory, #for-agents\)/);
+  assert.match(css, /\.site \.co-logo img\[hidden\] \{ display: none; \}/);
+  assert.doesNotMatch(css, /\.site \.price dd \{[^}]*nowrap/);
+});

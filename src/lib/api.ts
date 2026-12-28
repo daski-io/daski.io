@@ -375,6 +375,8 @@ function usdcAmounts(pricingValue: unknown): { fixed: string | null; minimum: st
   const usdc = record(pricing.USDC, 'USDC pricing');
   const amount = (value: unknown) =>
     typeof value === 'string' && /^\d{1,78}$/.test(value) ? value : null;
+  // An amount per month, hour or use is not what a purchase costs, so the price stays unstated.
+  if (usdc.type !== undefined && usdc.type !== 'one-time') return { fixed: null, minimum: null };
   const minimum = amount(usdc.min_amount);
   return {
     fixed: amount(usdc.fixed_amount),

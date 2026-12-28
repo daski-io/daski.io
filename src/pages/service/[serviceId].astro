@@ -6,6 +6,10 @@ import { AgentPromptSection } from '../../components/AgentPromptSection';
 import { getRailMetadata, getServiceDetail, GatewayHttpError, servicePath, type ServiceDetail } from '../../lib/api';
 import { servicePurchaseRows, type ActivityRow } from '../../lib/marketplacePresentation';
 import { gatewayTarget, networkConfig, networkView } from '../../lib/network';
+import { within } from '../../lib/within';
+
+// How long the page waits for its past purchases before it renders without them.
+const PURCHASES_WAIT_MS = 1_500;
 
 const { serviceId } = Astro.params;
 const network = networkConfig();
@@ -22,8 +26,8 @@ if (!serviceId || !/^0x[0-9a-fA-F]{64}$/.test(serviceId)) {
 } else if (!target) {
   error = `No services are listed on ${network.label} yet.`;
 } else {
-  // The purchases come from the chain metadata; the page renders without them when that read fails.
-  const metadataRequest = getRailMetadata(target).catch(() => null);
+  // The purchases come from the chain metadata; the page renders without them when that read fails or is late.
+  const metadataRequest = within(getRailMetadata(target), PURCHASES_WAIT_MS).catch(() => null);
   try {
     service = await getServiceDetail(target, serviceId);
     const metadata = await metadataRequest;
@@ -81,6 +85,7 @@ if (!service) {
       if (!section) return;
       section.open = true;
       section.scrollIntoView();
+      section.querySelector('summary')?.focus({ preventScroll: true });
     };
     openAgents();
     window.addEventListener('hashchange', openAgents);

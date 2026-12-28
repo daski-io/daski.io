@@ -34,7 +34,9 @@ export function skillPrice(skill: PricedSkill): ServicePrice {
 export function servicePrice(skills: readonly PricedSkill[]): ServicePrice {
   const paid = skills.filter((skill) => skill.paymentRequired);
   if (paid.length === 0) return { kind: 'free' };
-  const starting = paid.filter((skill) => skill.startsPurchase === true);
+  // The marks count only when every paid skill has one: a missing mark is not a "no".
+  const marked = paid.every((skill) => skill.startsPurchase !== null);
+  const starting = marked ? paid.filter((skill) => skill.startsPurchase === true) : [];
   const prices = (starting.length > 0 ? starting : paid).map(skillPrice);
   const amounts: bigint[] = [];
   let everyFixed = true;

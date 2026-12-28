@@ -72,7 +72,7 @@ function ServiceCard({ service }: { service: ServiceCardData }) {
       <dl className="who">
         <div className="price">
           <dt>Price</dt>
-          <dd>{priceLabel(service.price)}{per && <span className="per">{per}</span>}</dd>
+          <dd><span>{priceLabel(service.price)}</span>{per && <span className="per">{per}</span>}</dd>
         </div>
         <div><dt>Turnaround</dt><dd>{turnaroundLabel(service.turnaroundEstimate)}</dd></div>
         <div>

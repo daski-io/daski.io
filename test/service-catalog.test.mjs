@@ -10,6 +10,7 @@ import {
   servicePath,
 } from '../src/lib/api.ts';
 import { fileSizeLimit } from '../src/lib/fileInputs.ts';
+import { within } from '../src/lib/within.ts';
 import { priceLabel, priceTermNote, priceTermSuffix, servicePrice } from '../src/lib/price.ts';
 
 const serviceIndex = JSON.parse(readFileSync(
@@ -337,6 +338,8 @@ test('prices a service with several paid skills from the ones that start a purch
   // Once the gateway says which skill starts a purchase, only that one counts.
   assert.equal(label(skill(null, '1000000', { startsPurchase: true }), skill(null, null, { startsPurchase: false })), 'From 1 USDC');
   assert.equal(label(skill(null, null, { startsPurchase: true }), skill('1000000', null, { startsPurchase: false })), 'By quote');
+  // A missing mark is not a "no": then every paid skill counts.
+  assert.equal(label(skill('9990000', null, { startsPurchase: true }), skill(null, null)), 'By quote');
   // Free skills never lower a price.
   assert.equal(label(skill('9990000', null), { ...skill('0', null), paymentRequired: false }), '9.99 USDC');
 });
@@ -363,6 +366,12 @@ test('reads the gateway\'s minimum, inputs and optional purchase-starting mark',
   assert.equal(priceLabel(parsed.price), 'From 4.80 USDC');
   assert.deepEqual(parsed.skills[0].inputs, { required: ['b'], optional: ['a'] });
   assert.equal(parsed.skills[0].startsPurchase, true);
+
+  // Recurring and metered amounts are not the price of a purchase.
+  for (const type of ['monthly', 'usage', 7]) {
+    raw.contract.pricing = { USDC: { type, fixed_amount: '9990000' } };
+    assert.equal(priceLabel(parseServiceIndex(index).services[0].price), 'By quote', String(type));
+  }
 
   for (const minimum of ['0', '-1', '4.8', 4800000, '', null]) {
     raw.contract.pricing = { USDC: { type: 'one-time', min_amount: minimum } };
@@ -406,4 +415,15 @@ test('ships none of the design\'s placeholder names', async () => {
     if (!/\.(?:astro|tsx?|css|md)$/.test(entry)) continue;
     assert.doesNotMatch(await readFile(new URL(entry, root), 'utf8'), /Example (?:Hosting|Mail|Registrar)\b/, entry);
   }
+});
+
+test('a late read answers null in time, and its later failure stays handled', async () => {
+  assert.equal(await within(Promise.resolve('read'), 50), 'read');
+  await assert.rejects(within(Promise.reject(new Error('down')), 50), /down/);
+  let fail;
+  const started = Date.now();
+  assert.equal(await within(new Promise((_, reject) => { fail = reject; }), 20), null);
+  assert.ok(Date.now() - started < 1_000);
+  fail(new Error('too late'));
+  await new Promise((resolve) => setTimeout(resolve, 5));
 });

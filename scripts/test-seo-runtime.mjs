@@ -45,9 +45,15 @@ secondSkill.presentation = {
   documentationUrl: 'https://provider.example/docs/review-results',
 };
 service.skills.push(secondSkill);
+// While set, chain metadata requests wait here instead of being answered.
+let stalledRail = null;
 const gateway = createServer((req, res) => {
   res.setHeader('content-type', 'application/json');
-  if (req.url === '/.well-known/daski-chain.json') { res.end(JSON.stringify(rail)); return; }
+  if (req.url === '/.well-known/daski-chain.json') {
+    if (stalledRail) stalledRail.push(res);
+    else res.end(JSON.stringify(rail));
+    return;
+  }
   if (scenario === 'outage' || req.url.endsWith(unavailableId)) {
     res.writeHead(503); res.end(JSON.stringify({ error: 'temporarily unavailable' })); return;
   }
@@ -175,6 +181,18 @@ async function page(path, status = 200) {
 }
 
 try {
+  if (scenario === 'mainnet') {
+    // Chain metadata that never answers must not hold a service page back.
+    stalledRail = [];
+    const started = Date.now();
+    const detail = await page(`/service/${service.serviceId}`);
+    assert.ok(Date.now() - started < 5_000, 'A service page waited for chain metadata');
+    assert.equal(stalledRail.length, 1);
+    assert.match(visibleText(detail.html), /Past purchases .*temporarily unavailable/);
+    const waiting = stalledRail;
+    stalledRail = null;
+    for (const res of waiting) res.end(JSON.stringify(rail));
+  }
   const home = await page('/?utm_source=preview');
   assert.equal(home.canonical, origin + '/');
   const jsonLd = JSON.parse(home.head.match(/<script[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/s)[1]);

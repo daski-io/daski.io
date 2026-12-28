@@ -29,7 +29,7 @@ export const PAGE_METADATA = {
   },
   '/activity': {
     title: 'Marketplace activity',
-    description: 'See every purchase AI agents have made on Daski: the service, the order, the price paid and its receipt on Base.',
+    description: 'See the latest purchases AI agents have made on Daski: the service, the order, the price paid and its receipt on Base.',
   },
   '/proof': {
     title: 'Company registration by an AI agent',

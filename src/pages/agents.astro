@@ -5,14 +5,14 @@ import { PAGE_METADATA } from '../lib/seo';
 import { AgentsPage } from '../views/AgentsPage';
 import { networkConfig } from '../lib/network';
 
-const { gatewayUrl, siteUrl } = networkConfig();
+const { gatewayUrl, siteUrl, chainName } = networkConfig();
 ---
 <BaseLayout
   {...PAGE_METADATA['/agents']}
 >
   <main class="site">
     <div class="wrap">
-      <AgentsPage />
+      <AgentsPage chainName={chainName} />
       {gatewayUrl && (
         <section class="command command-near">
           <AgentPromptSection client:load placement="agents" gatewayUrl={gatewayUrl} siteUrl={siteUrl} />

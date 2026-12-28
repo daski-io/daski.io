@@ -63,6 +63,7 @@
 .site .co-logo.pic { background: #fff; border-color: #fff; }
 .site .co-logo.pic .co-initials { display: none; }
 .site .co-logo img { width: 82%; height: 82%; display: block; object-fit: contain; }
+.site .co-logo img[hidden] { display: none; }
 .site .co-logo.big { width: 52px; height: 52px; border-radius: 12px; font-size: 20px; }
 
 /* Home */
@@ -84,8 +85,9 @@
 .site .who { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; padding-top: 18px !important; border-top: 1px solid var(--pro-border); font-size: 14px; }
 .site .who dd { line-height: 22px; font-weight: 600; }
 .site .who dt, .site .facts dt { font-size: 13px; color: var(--soft); margin-bottom: 4px; }
-.site .price dd { white-space: nowrap; font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.02em; color: var(--mint-400); }
-.site .per { font-size: 14px; line-height: 1; font-weight: 400; letter-spacing: 0; color: var(--soft); }
+.site .price dd { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.02em; color: var(--mint-400); }
+.site .who .price dd { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.site .per { white-space: nowrap; font-size: 14px; line-height: 1; font-weight: 400; letter-spacing: 0; color: var(--soft); }
 .site .price small { display: block; font-size: 13px; line-height: 18px; font-weight: 400; letter-spacing: 0; color: var(--soft); }
 .site .command { margin-top: 72px; display: flex; flex-direction: column; gap: 14px; }
 .site .command .body { max-width: 720px; }
@@ -107,7 +109,10 @@
 .site .buy-in { padding: 28px; }
 .site .buy-in .body { margin: 8px 0 18px; }
 .site .buy-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0 32px; margin: 8px 0 -14px; font-size: 15px; }
-.site #for-agents { scroll-margin-top: 84px; }
+/* Link targets clear the sticky header, which grows by a strip on testnet and during a sales pause. */
+.site :is(#directory, #for-agents) { scroll-margin-top: 84px; }
+body:has(.hd [role="status"]) .site :is(#directory, #for-agents) { scroll-margin-top: 120px; }
+body:has(.hd [role="status"] + [role="status"]) .site :is(#directory, #for-agents) { scroll-margin-top: 156px; }
 .site .seller-line { margin-top: 14px !important; font-size: 15px; color: var(--soft); }
 .site .copy-note { margin-top: 10px !important; font-size: 14px; }
 .site .command .copy-note { margin-top: 0 !important; }
@@ -183,6 +188,8 @@
 }
 @media (max-width: 700px) {
   .site .wrap { padding-inline: 20px; }
+  body:has(.hd [role="status"]) .site :is(#directory, #for-agents) { scroll-margin-top: 160px; }
+  body:has(.hd [role="status"] + [role="status"]) .site :is(#directory, #for-agents) { scroll-margin-top: 250px; }
   .site .grid, .site .story { grid-template-columns: minmax(0, 1fr); }
   .site .grid { gap: 14px; }
   .site .hero { padding-block: 32px 22px; }
@@ -242,6 +249,7 @@
   .site .ft-connect { grid-column: 1 / -1; }
   .site .ft-connect ul { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
 }
+@media (max-width: 340px) { .site.hd .wrap { padding-inline: 14px; } }
 @media (prefers-reduced-motion: reduce) { .site * { transition: none !important; } }
 
 /* Notices inside a page: data that could not be read, or a service that takes no orders now. */
