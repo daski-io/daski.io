@@ -1,5 +1,6 @@
 // The optional display information of a listing: who fulfills it, the period a
-// price covers, and what a buyer should know first. None of it is part of a
+// price covers, the least a first purchase costs, and what a buyer should know
+// first. None of it is part of a
 // skill's signed contract. A gateway that does not publish it, or publishes a
 // malformed part, leaves that part out; the service is always shown.
 
@@ -16,6 +17,12 @@ export interface ListingPriceTerm {
   count: number;
 }
 
+/** The least a first purchase costs now, as the seller computes it. The quote sets the price. */
+export interface ListingStartingPrice {
+  currency: 'USDC';
+  amountAtomic: string;
+}
+
 export interface ListingBeforeYouBuy {
   asksFor: string[];
   goodToKnow: string[];
@@ -24,6 +31,7 @@ export interface ListingBeforeYouBuy {
 export interface ListingInfo {
   fulfilledBy: ListingCompany | null;
   priceTerm: ListingPriceTerm | null;
+  startingPrice: ListingStartingPrice | null;
   beforeYouBuy: ListingBeforeYouBuy | null;
 }
 
@@ -74,6 +82,14 @@ function priceTerm(value: unknown): ListingPriceTerm | null {
     : null;
 }
 
+function startingPrice(value: unknown): ListingStartingPrice | null {
+  const item = object(value);
+  const amount = item?.amountAtomic;
+  return item?.currency === 'USDC' && typeof amount === 'string' && /^[1-9]\d{0,77}$/.test(amount)
+    ? { currency: 'USDC', amountAtomic: amount }
+    : null;
+}
+
 function points(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -95,6 +111,7 @@ export function optionalListing(value: unknown): ListingInfo {
   return {
     fulfilledBy: company(item?.fulfilledBy),
     priceTerm: priceTerm(item?.priceTerm),
+    startingPrice: startingPrice(item?.startingPrice),
     beforeYouBuy: beforeYouBuy(item?.beforeYouBuy),
   };
 }

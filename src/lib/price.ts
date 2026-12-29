@@ -1,10 +1,11 @@
 import { atomicUsdcPrice } from './displayFormat.ts';
-import type { ListingPriceTerm } from './listing.ts';
+import type { ListingPriceTerm, ListingStartingPrice } from './listing.ts';
 
 // The one place that decides how a service's price reads. A service shows an
-// amount only when the skills that start a purchase all state one: a fixed
-// amount, or a minimum the provider really sells at. Past purchases never
-// set a price.
+// amount when the skills that start a purchase all state one: a fixed amount,
+// or a minimum the provider really sells at. Otherwise it shows the starting
+// price its listing states, which the seller computes with its own quote code.
+// Past purchases never set a price.
 
 export interface PricedSkill {
   paymentRequired: boolean;
@@ -31,7 +32,7 @@ export function skillPrice(skill: PricedSkill): ServicePrice {
   return minimum !== null ? { kind: 'from', amount: minimum } : { kind: 'quote' };
 }
 
-export function servicePrice(skills: readonly PricedSkill[]): ServicePrice {
+function signedPrice(skills: readonly PricedSkill[]): ServicePrice {
   const paid = skills.filter((skill) => skill.paymentRequired);
   if (paid.length === 0) return { kind: 'free' };
   // The marks count only when every paid skill has one: a missing mark is not a "no".
@@ -49,6 +50,16 @@ export function servicePrice(skills: readonly PricedSkill[]): ServicePrice {
   return everyFixed && amounts.every((amount) => amount === lowest)
     ? { kind: 'fixed', amount: lowest.toString() }
     : { kind: 'from', amount: lowest.toString() };
+}
+
+export function servicePrice(
+  skills: readonly PricedSkill[],
+  startingPrice: ListingStartingPrice | null = null,
+): ServicePrice {
+  const signed = signedPrice(skills);
+  return signed.kind === 'quote' && startingPrice
+    ? { kind: 'from', amount: startingPrice.amountAtomic }
+    : signed;
 }
 
 export function priceLabel(price: ServicePrice): string {
