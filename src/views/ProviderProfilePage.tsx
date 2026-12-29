@@ -8,7 +8,7 @@ import {
 import { PurchasesTable } from '../components/PurchasesTable';
 import { CompanyLogo } from '../components/ui/Company';
 import { Stats } from '../components/ui/Stats';
-import { atomicUsdcPrice, reputationRate } from '../lib/displayFormat';
+import { atomicUsdcCents, groupThousands, reputationRate } from '../lib/displayFormat';
 import { providerOwnsLegalPages } from '../lib/legalLinks';
 import { purchaseRow } from '../lib/marketplacePresentation';
 import { priceLabel } from '../lib/price';
@@ -60,8 +60,8 @@ export function ProviderProfilePage({
       <div className="seller-stats">
         <Stats
           items={[
-            { label: 'Purchases', value: reputation?.transactionCount ?? '–' },
-            { label: 'Sales', value: reputation ? `${atomicUsdcPrice(reputation.totalPaid)} USDC` : '–' },
+            { label: 'Purchases', value: reputation ? groupThousands(reputation.transactionCount) : '–' },
+            { label: 'Sales', value: reputation ? `${atomicUsdcCents(reputation.totalPaid)} USDC` : '–' },
             { label: 'Completion rate', value: reputationRate(reputation?.completionRate ?? null) },
             { label: 'Buyer satisfaction', value: reputationRate(satisfaction) },
           ]}
@@ -90,8 +90,11 @@ export function ProviderProfilePage({
                 <tr key={service.serviceId}>
                   <th scope="row"><a href={servicePath(service)}>{service.name}</a></th>
                   <td>{priceLabel(service.price)}</td>
-                  <td>{sold?.transactionCount
-                    ?? (service.serviceReputation ? reputationRates(service.serviceReputation).purchases : '–')}</td>
+                  <td>{sold
+                    ? groupThousands(sold.transactionCount)
+                    : service.serviceReputation
+                      ? groupThousands(reputationRates(service.serviceReputation).purchases)
+                      : '–'}</td>
                 </tr>
               ))}
             </tbody>
