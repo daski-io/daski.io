@@ -386,7 +386,11 @@ test('takes optional listing information and drops only its malformed parts', ()
     return parseServiceIndex(index).services[0];
   };
   const none = { fulfilledBy: null, priceTerm: null, beforeYouBuy: null };
-  assert.deepEqual(parseServiceIndex(copyServiceIndex()).services[0].listing, none);
+  // The gateway's own example carries a complete listing; an older gateway sends none.
+  const example = parseServiceIndex(copyServiceIndex()).services[0];
+  assert.deepEqual(example.listing, copyServiceIndex().services[0].listing);
+  assert.deepEqual(parse(undefined).listing, none);
+  assert.equal(parse(undefined).providerLogoUrl, null);
 
   const full = parse({
     fulfilledBy: { name: 'Partner', websiteUrl: 'https://partner.example/', logoUrl: 'https://partner.example/logo.png' },
