@@ -3,7 +3,7 @@ import type {
   StandardOutcome,
   StandardRailMetadata,
 } from './api.ts';
-import { atomicUsdcCents } from './displayFormat.ts';
+import { atomicUsdcCents, groupThousands } from './displayFormat.ts';
 
 export interface MarketplacePurchase extends PublicMarketplacePurchase {
   outcome: StandardOutcome;
@@ -78,7 +78,7 @@ export function timeAgo(value: string, now = Date.now()): string {
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp)) return value;
   const minutes = Math.max(0, Math.floor((now - timestamp) / 60_000));
-  const words = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'} ago`;
+  const words = (count: number, unit: string) => `${groupThousands(count)} ${unit}${count === 1 ? '' : 's'} ago`;
   if (minutes < 1) return 'just now';
   if (minutes < 60) return words(minutes, 'minute');
   if (minutes < 24 * 60) return words(Math.floor(minutes / 60), 'hour');

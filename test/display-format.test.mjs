@@ -6,9 +6,17 @@ import {
   atomicUsdcPrice,
   companyInitials,
   companyName,
+  groupThousands,
   shortDescription,
   turnaroundLabel,
 } from '../src/lib/displayFormat.ts';
+
+test('groups whole numbers by thousands', () => {
+  assert.equal(groupThousands(0), '0');
+  assert.equal(groupThousands(999), '999');
+  assert.equal(groupThousands('1000'), '1,000');
+  assert.equal(groupThousands('9007199254740995'), '9,007,199,254,740,995');
+});
 
 test('formats USDC with thousands separators without losing precision', () => {
   assert.equal(atomicUsdc('1000000000'), '1,000');

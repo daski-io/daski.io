@@ -1,4 +1,4 @@
-import { atomicUsdcPrice } from '../lib/displayFormat';
+import { atomicUsdcCents } from '../lib/displayFormat';
 import { servicePath } from '../lib/api';
 import { explorerTx } from '../lib/chains';
 import { timeAgo, type ActivityRow } from '../lib/marketplacePresentation';
@@ -27,7 +27,7 @@ export function PurchasesTable({ rows, explorerUrl, showService = true }: {
             <tr key={row.orderKey}>
               {showService && <th scope="row"><a href={servicePath(row)}>{row.serviceName}</a></th>}
               {showService ? <td className="opt">{row.skillName}</td> : <th scope="row">{row.skillName}</th>}
-              <td>{atomicUsdcPrice(row.amount)} USDC</td>
+              <td>{atomicUsdcCents(row.amount)} USDC</td>
               {/* The server's words and the browser's can differ by a minute. */}
               <td><time dateTime={row.timestamp} suppressHydrationWarning>{timeAgo(row.timestamp)}</time></td>
               <td className="opt">

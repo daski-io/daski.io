@@ -85,6 +85,10 @@ test('retains the established marketplace hierarchy while using rail data', asyn
   // The settlement layer and its contracts are documented for agents, not shown to buyers.
   assert.doesNotMatch(activity, /contracts|splitter|safe ?block/i);
   assert.match(table, /explorerTx\(explorerUrl, row\.txHash\)/);
+  // Counts are grouped by thousands and payments always show cents.
+  assert.match(activity, /groupThousands\(view\.serviceCount\)/);
+  assert.match(activity, /groupThousands\(view\.transactionCount\)/);
+  assert.match(table, /\{atomicUsdcCents\(row\.amount\)\} USDC/);
 
   // Cards and service pages state the same four facts through the same helpers.
   for (const source of [directory, facts]) {
@@ -166,6 +170,7 @@ test('writes ages in words', () => {
   assert.equal(timeAgo('2026-08-17T09:00:00.000Z', now), '3 hours ago');
   assert.equal(timeAgo('2026-08-16T12:00:00.000Z', now), '1 day ago');
   assert.equal(timeAgo('2026-07-17T12:00:00.000Z', now), '31 days ago');
+  assert.equal(timeAgo('2023-11-21T12:00:00.000Z', now), '1,000 days ago');
   assert.equal(timeAgo('unknown', now), 'unknown');
 });
 
