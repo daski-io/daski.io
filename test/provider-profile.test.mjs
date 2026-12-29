@@ -172,6 +172,11 @@ test('serves provider details from the catalog and links them from services', as
   assert.match(route, /getRailMetadata\(target\)/);
   assert.deepEqual([...view.matchAll(/label: '([^']+)'/g)].map(([, label]) => label),
     ['Purchases', 'Sales', 'Completion rate', 'Buyer satisfaction']);
+  // Counts are grouped by thousands and the sales total always shows cents.
+  assert.match(view, /groupThousands\(reputation\.transactionCount\)/);
+  assert.match(view, /groupThousands\(sold\.transactionCount\)/);
+  assert.match(view, /groupThousands\(reputationRates\(service\.serviceReputation\)\.purchases\)/);
+  assert.match(view, /\$\{atomicUsdcCents\(reputation\.totalPaid\)\} USDC/);
   assert.match(view, />Services<\/h2>/);
   assert.match(view, />Recent purchases<\/h2>/);
   assert.match(facts, /href=\{providerPath\(service\)\}/);
