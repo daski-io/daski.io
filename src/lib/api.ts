@@ -518,6 +518,7 @@ function parsePublicService(value: unknown): PublicService {
   }
   const skills = item.skills.map(parsePublicSkill);
   const legal = parseLegal(item.legal);
+  const listing = optionalListing(item.listing);
   return {
     gatewayRegistrationId: text(
       item.gatewayRegistrationId,
@@ -550,8 +551,8 @@ function parsePublicService(value: unknown): PublicService {
       'service acceptingNewOrders',
     ),
     legal,
-    price: servicePrice(skills),
-    listing: optionalListing(item.listing),
+    price: servicePrice(skills, listing.startingPrice),
+    listing,
     skills,
     ownerActions: optionalEntries(item.ownerActions, parseOwnerAction),
     // The service is refused above when its Agent Card URL is not credential-free HTTPS.

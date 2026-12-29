@@ -292,11 +292,13 @@ npm start        # equivalent to: node ./dist/server/entry.mjs
 
 ## Prices and listing information
 
-A service card and page show one price, from what the seller signed
-(`src/lib/price.ts`): the fixed amount; "From" the lowest amount when prices
-differ or a seller publishes a minimum (`pricing.USDC.min_amount`); or "By
-quote" when any skill that starts a purchase states no amount. A minimum of
-zero counts as none. Past purchases never set a price.
+A service card and page show one price (`src/lib/price.ts`), first from what
+the seller signed: the fixed amount, or "From" the lowest amount when prices
+differ or a seller publishes a minimum (`pricing.USDC.min_amount`). A minimum
+of zero counts as none. When any skill that starts a purchase states no
+amount, the page shows "From" the listing's `startingPrice`, which the seller
+computes with its own quote code, or "By quote" without one. Past purchases
+never set a price.
 
 These gateway fields are optional. Without one, or when it is malformed, the
 page leaves that part out (`src/lib/listing.ts`):
@@ -305,6 +307,7 @@ page leaves that part out (`src/lib/listing.ts`):
 | --- | --- |
 | service `listing.fulfilledBy` `{name, websiteUrl, logoUrl}` | "Fulfilled by", when another company does the work |
 | service `listing.priceTerm` `{unit: day\|month\|year, count}` | the period beside the price, such as "/ year" |
+| service `listing.startingPrice` `{currency: USDC, amountAtomic}` | "From" this amount, when the signed prices state none |
 | service `listing.beforeYouBuy` `{asksFor[], goodToKnow[]}` | the "Before you buy" section |
 | service `providerLogoUrl` | the seller's logo; its initials otherwise |
 | skill `startsPurchase` | which paid skills set the price; every paid skill otherwise |

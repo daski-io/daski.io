@@ -344,6 +344,30 @@ test('prices a service with several paid skills from the ones that start a purch
   assert.equal(label(skill('9990000', null), { ...skill('0', null), paymentRequired: false }), '9.99 USDC');
 });
 
+test('shows a listing\'s starting price only where the signed contracts state no amount', () => {
+  const starting = { currency: 'USDC', amountAtomic: '197500000' };
+  const priced = (...skills) => priceLabel(servicePrice(skills, starting));
+  assert.equal(priced(skill(null, null)), 'From 197.50 USDC');
+  assert.equal(priced(skill(null, '0', { startsPurchase: true }), skill('1000000', null, { startsPurchase: false })), 'From 197.50 USDC');
+  // A signed amount wins, and a free service stays free.
+  assert.equal(priced(skill('9990000', null)), '9.99 USDC');
+  assert.equal(priced(skill(null, '4800000')), 'From 4.80 USDC');
+  assert.equal(priced(), 'Free');
+
+  const index = copyServiceIndex();
+  const [service] = index.services;
+  service.skills[0].contract.pricing = { USDC: { type: 'one-time', min_amount: '0' } };
+  const read = (startingPrice) => {
+    service.listing = { ...service.listing, startingPrice };
+    return priceLabel(parseServiceIndex(index).services[0].price);
+  };
+  assert.equal(read(starting), 'From 197.50 USDC');
+  for (const bad of [undefined, null, '197.50', { ...starting, currency: 'EUR' }, { currency: 'USDC' },
+    ...['0', '-1', '197.5', '', 197500000].map((amountAtomic) => ({ currency: 'USDC', amountAtomic }))]) {
+    assert.equal(read(bad), 'By quote', JSON.stringify(bad));
+  }
+});
+
 test('adds the period a price covers only next to an amount', () => {
   const year = { unit: 'year', count: 1 };
   const fixed = servicePrice([skill('9990000', null)]);
@@ -358,6 +382,7 @@ test('adds the period a price covers only next to an amount', () => {
 
 test('reads the gateway\'s minimum, inputs and optional purchase-starting mark', () => {
   const index = copyServiceIndex();
+  delete index.services[0].listing.startingPrice;
   const raw = index.services[0].skills[0];
   raw.contract.pricing = { USDC: { type: 'one-time', min_amount: '4800000' } };
   raw.contract.inputSchema = { type: 'object', required: ['b', 'b', 7], properties: { a: {}, b: {} } };
@@ -385,7 +410,7 @@ test('takes optional listing information and drops only its malformed parts', ()
     Object.assign(index.services[0], { listing, providerLogoUrl });
     return parseServiceIndex(index).services[0];
   };
-  const none = { fulfilledBy: null, priceTerm: null, beforeYouBuy: null };
+  const none = { fulfilledBy: null, priceTerm: null, startingPrice: null, beforeYouBuy: null };
   // The gateway's own example carries a complete listing; an older gateway sends none.
   const example = parseServiceIndex(copyServiceIndex()).services[0];
   assert.deepEqual(example.listing, copyServiceIndex().services[0].listing);

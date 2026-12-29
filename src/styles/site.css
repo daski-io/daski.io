@@ -86,7 +86,7 @@
 .site .who dd { line-height: 22px; font-weight: 600; }
 .site .who dt, .site .facts dt { font-size: 13px; color: var(--soft); margin-bottom: 4px; }
 .site .price dd { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.02em; color: var(--mint-400); }
-.site .who .price dd { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.site .who .price dd { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; font-size: 18px; }
 .site .per { white-space: nowrap; font-size: 14px; line-height: 1; font-weight: 400; letter-spacing: 0; color: var(--soft); }
 .site .price small { display: block; font-size: 13px; line-height: 18px; font-weight: 400; letter-spacing: 0; color: var(--soft); }
 .site .command { margin-top: 72px; display: flex; flex-direction: column; gap: 14px; }
@@ -219,7 +219,6 @@ body:has(.hd [role="status"] + [role="status"]) .site :is(#directory, #for-agent
   .site .facts dd { font-size: 15px; line-height: 22px; }
   .site .facts .price dd { font-size: 20px; line-height: 26px; }
   .site .buy-in { padding: 20px 16px; }
-  .site a.svc .price dd { font-size: 18px; }
   .site .sec { padding-top: 46px; }
   .site .kv { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .site .kv dd { margin-bottom: 10px; }
