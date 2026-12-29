@@ -59,10 +59,11 @@
 .site .hero-wide { max-width: none; }
 .site .hero-wide p { max-width: 760px; }
 .site .co { display: inline-flex; vertical-align: top; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
-.site .co-logo { flex: none; width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; line-height: 1; background: var(--pro-surface2); border: 1px solid var(--pro-border-hi); color: var(--pro-text); overflow: hidden; }
-.site .co-logo.pic { background: #fff; border-color: #fff; }
+.site .co-logo { flex: none; width: 25px; height: 25px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; line-height: 1; background: var(--pro-surface2); border: 1px solid var(--pro-border-hi); color: var(--pro-text); overflow: hidden; }
+/* White shows through a logo without a background of its own. */
+.site .co-logo.pic { background: #fff; border: 0; }
 .site .co-logo.pic .co-initials { display: none; }
-.site .co-logo img { width: 82%; height: 82%; display: block; object-fit: contain; }
+.site .co-logo img { width: 100%; height: 100%; display: block; object-fit: contain; }
 .site .co-logo img[hidden] { display: none; }
 .site .co-logo.big { width: 52px; height: 52px; border-radius: 12px; font-size: 20px; }
 
