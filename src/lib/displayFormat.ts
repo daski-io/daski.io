@@ -1,18 +1,23 @@
+/** A whole number with thousands separators: "12,345". */
+export function groupThousands(value: string | number): string {
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
 export function atomicUsdc(value: string): string {
   if (!/^\d+$/.test(value)) return value;
   const padded = value.padStart(7, '0');
   const whole = padded.slice(0, -6);
   const fraction = padded.slice(-6).replace(/0+$/, '');
-  const groupedWhole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const groupedWhole = groupThousands(whole);
   return fraction ? `${groupedWhole}.${fraction}` : groupedWhole;
 }
 
 // Rounds atomic USDC (6 decimals) half-up to cents and always shows two
-// decimals, for summary totals where sub-cent precision is noise.
+// decimals, for payments and totals where sub-cent precision is noise.
 export function atomicUsdcCents(value: string): string {
   if (!/^\d+$/.test(value)) return value;
   const cents = ((BigInt(value) + 5_000n) / 10_000n).toString().padStart(3, '0');
-  const whole = cents.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const whole = groupThousands(cents.slice(0, -2));
   return `${whole}.${cents.slice(-2)}`;
 }
 

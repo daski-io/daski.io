@@ -3,6 +3,7 @@ import { PurchasesTable } from '../components/PurchasesTable';
 import { Stats } from '../components/ui/Stats';
 import { getRailMetadata } from '../lib/api';
 import type { NetworkView } from '../lib/chains';
+import { groupThousands } from '../lib/displayFormat';
 import { activityView, type ActivityView } from '../lib/marketplacePresentation';
 
 const REFRESH_MS = 30_000;
@@ -78,8 +79,8 @@ export function ActivityPage({
       </section>
       <Stats
         items={[
-          { label: 'Services', value: view ? String(view.serviceCount) : missing },
-          { label: 'Purchases', value: view ? view.transactionCount : missing },
+          { label: 'Services', value: view ? groupThousands(view.serviceCount) : missing },
+          { label: 'Purchases', value: view ? groupThousands(view.transactionCount) : missing },
           { label: 'Total spent', value: view ? `${view.totalPaid} USDC` : unpublished ? '0.00 USDC' : '–' },
         ]}
       />
