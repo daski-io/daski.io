@@ -7,7 +7,6 @@
   padding-right: 32px;
 }
 .dk-legal-hero { padding-top: 88px; }
-.dk-legal-hero-inner { max-width: 880px; }
 .dk-legal-kicker,
 .dk-legal-toc-title,
 .dk-legal-meta dt {
@@ -46,7 +45,6 @@
 }
 .dk-legal-meta dt::after { content: ' ·'; }
 .dk-legal-notice {
-  max-width: 720px;
   margin: 28px 0 0;
   padding: 16px 20px;
   border: 1px solid var(--pro-border);
@@ -111,7 +109,6 @@
   font-size: 10px;
 }
 .dk-legal-prose {
-  max-width: 720px;
   min-width: 0;
 }
 .dk-legal-prose p {

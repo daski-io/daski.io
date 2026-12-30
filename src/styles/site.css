@@ -43,10 +43,11 @@
 .site .copy-note strong { color: var(--mint-400); font-weight: 600; }
 
 /* Shared text */
-.site .hero { padding-block: 64px 36px; max-width: 900px; }
+.site .hero { padding-block: 64px 36px; }
 .site .hero h1 { font-size: 56px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; text-wrap: balance; }
-.site .hero p { margin-top: 18px; font-size: 19px; line-height: 1.5; color: var(--soft); text-wrap: pretty; max-width: 680px; }
+.site .hero p { margin-top: 18px; font-size: 19px; line-height: 1.5; color: var(--soft); text-wrap: pretty; }
 .site .hl { color: var(--mint-400); }
+.site .hl-line { display: block; }
 .site .h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
 .site .body { font-size: 16px; line-height: 1.6; color: var(--soft); text-wrap: pretty; }
 .site .link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
@@ -57,8 +58,6 @@
 .site .bul li::before { content: ""; position: absolute; left: 2px; top: 13px; width: 5px; height: 5px; border-radius: 50%; background: var(--pro-border-hi); }
 
 /* Company with its logo, used for sellers and fulfillment partners */
-.site .hero-wide { max-width: none; }
-.site .hero-wide p { max-width: 760px; }
 .site .co { display: inline-flex; vertical-align: top; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
 .site .co-logo { flex: none; width: 25px; height: 25px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; line-height: 1; background: var(--pro-surface2); border: 1px solid var(--pro-border-hi); color: var(--pro-text); overflow: hidden; }
 /* White shows through a logo without a background of its own. */
@@ -92,7 +91,6 @@
 .site .per { white-space: nowrap; font-size: 14px; line-height: 1; font-weight: 400; letter-spacing: 0; color: var(--soft); }
 .site .price small { display: block; font-size: 13px; line-height: 18px; font-weight: 400; letter-spacing: 0; color: var(--soft); }
 .site .command { margin-top: 72px; display: flex; flex-direction: column; gap: 14px; }
-.site .command .body { max-width: 720px; }
 
 /* Service page: what it is, then one page-wide card to buy it */
 .site .back { display: inline-flex; align-items: center; min-height: 44px; margin-top: 16px; font-size: 14px; color: var(--soft); }
@@ -100,7 +98,7 @@
 .site .svcp-title { display: flex; align-items: center; gap: 18px; }
 .site .svcp-title h1 { font-size: 44px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; }
 .site .svcp-title .svc-tile { width: 52px; height: 52px; border-radius: 12px; }
-.site .svcp-lead { max-width: 860px; margin-top: 22px !important; font-size: 18px; line-height: 1.6; text-wrap: pretty; }
+.site .svcp-lead { margin-top: 22px !important; font-size: 18px; line-height: 1.6; text-wrap: pretty; }
 .site .buy { margin-top: 36px; overflow: hidden; }
 .site .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--pro-border); }
 .site .facts-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -135,7 +133,6 @@ body:has(.hd [role="status"] + [role="status"]) .site :is(#directory, #for-agent
 .site .terms a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* Inner pages */
-.site .narrow { max-width: 820px; }
 .site .steps { counter-reset: step; }
 .site .steps li { position: relative; padding: 0 0 34px 60px; counter-increment: step; }
 .site .steps li::before { content: counter(step); position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--mint-700); color: var(--mint-400); background: rgba(52, 211, 177, 0.08); font-size: 16px; font-weight: 600; }
@@ -274,4 +271,4 @@ body:has(.hd [role="status"] + [role="status"]) .site :is(#directory, #for-agent
 .site .t-skill:not(:last-child) > tr:last-child > td { border-bottom: 1px solid var(--pro-border); }
 .site .t-skill summary { display: inline-flex; align-items: center; min-height: 32px; font-size: 13px; color: var(--mint-400); cursor: pointer; list-style: none; }
 .site .t-skill summary::-webkit-details-marker { display: none; }
-.site .t-skill details p { max-width: 860px; margin-bottom: 8px; line-height: 1.6; color: var(--soft); white-space: pre-line; overflow-wrap: anywhere; }
+.site .t-skill details p { margin-bottom: 8px; line-height: 1.6; color: var(--soft); white-space: pre-line; overflow-wrap: anywhere; }

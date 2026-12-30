@@ -55,7 +55,6 @@ export function DemoBlock() {
             color: 'var(--pro-text-dim)',
             fontSize: 16,
             margin: '12px 0 0',
-            maxWidth: 720,
             lineHeight: 1.55,
           }}
         >

@@ -85,7 +85,7 @@ export function PromotionPage({
   return (
     <div>
       <Section pad="88px 32px 40px">
-        <div style={{ maxWidth: 820 }}>
+        <div>
           <Caption style={{ marginBottom: 18 }}>
             promotions · cash back{testnet && ` · ${network.label.toLowerCase()}`}
           </Caption>
@@ -378,7 +378,7 @@ function SectionTitle({ kicker, title }: { kicker: string; title: string }) {
 
 const headingStyle = { fontSize: 56, fontWeight: 700, color: 'var(--pro-text)', letterSpacing: '-0.03em', lineHeight: 1.04, margin: 0 } as const;
 const subtitleStyle = { color: 'var(--mint-400)', fontSize: 22, fontWeight: 500, letterSpacing: '-0.01em', margin: '18px 0 0' } as const;
-const bodyStyle = { color: 'var(--pro-text-dim)', fontSize: 17, lineHeight: 1.6, margin: 0, maxWidth: 640, textWrap: 'pretty' } as CSSProperties;
+const bodyStyle = { color: 'var(--pro-text-dim)', fontSize: 17, lineHeight: 1.6, margin: 0, textWrap: 'pretty' } as CSSProperties;
 const metaValueStyle = { margin: 0, color: 'var(--pro-text)', fontSize: 15, fontWeight: 500 } as const;
 const offerLinkStyle = { color: 'var(--pro-text)', borderBottom: '1px dashed var(--pro-border-hi)', textDecoration: 'none' } as const;
 const statValueStyle = { color: 'var(--pro-text)', fontSize: 34, fontWeight: 600, letterSpacing: '-0.025em', lineHeight: 1.1 } as const;
