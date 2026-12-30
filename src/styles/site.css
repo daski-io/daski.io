@@ -23,6 +23,7 @@
 .site .hd-left { display: flex; align-items: center; gap: 28px; }
 .site .hd-right { display: flex; align-items: center; gap: 12px; }
 .site .hd-logo { display: inline-flex; align-items: center; min-height: 44px; }
+.site .hd-logo:hover { text-decoration: none; }
 .site .hd-nav { display: flex; gap: 2px; }
 .site .hd-nav a { position: relative; display: inline-flex; align-items: center; height: 60px; padding: 0 12px; font-size: 14px; font-weight: 500; letter-spacing: -0.005em; color: var(--soft); }
 .site .hd-nav a:hover { color: var(--pro-text); text-decoration: none; }
