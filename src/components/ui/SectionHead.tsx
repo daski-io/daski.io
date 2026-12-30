@@ -43,7 +43,6 @@ export function SectionHead({ kicker, title, subtitle, action }: SectionHeadProp
               color: 'var(--pro-text-dim)',
               fontSize: 14,
               margin: '8px 0 0',
-              maxWidth: 640,
             }}
           >
             {subtitle}

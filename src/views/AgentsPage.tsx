@@ -3,10 +3,10 @@ export function AgentsPage({ chainName }: { chainName: string }) {
   return (
     <>
       <section className="hero">
-        <h1>Tell your agent what you need. <span className="hl">It does the buying.</span></h1>
+        <h1>Tell your agent what you need. <span className="hl hl-line">It does the buying.</span></h1>
         <p>Works with Claude Code, OpenAI Codex and any agent that supports MCP.</p>
       </section>
-      <ol className="steps narrow">
+      <ol className="steps">
         <li>
           <h2>Give your agent the command</h2>
           <p className="body">Copy it from any service page, or use the one below.</p>

@@ -48,7 +48,7 @@ export function ProvidersPage() {
   return (
     <div>
       <Section pad="88px 32px 48px">
-        <div style={{ maxWidth: 880 }}>
+        <div>
           <Caption style={{ marginBottom: 18 }}>for service providers</Caption>
           <h1
             className="dk-page-h1"
@@ -70,7 +70,6 @@ export function ProvidersPage() {
               fontSize: 17,
               lineHeight: 1.6,
               margin: '22px 0 0',
-              maxWidth: 700,
             }}
           >
             They already form companies, register domains, and deploy hosting through APIs. Daski
