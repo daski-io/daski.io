@@ -11,7 +11,7 @@ import { Stats } from '../components/ui/Stats';
 import { atomicUsdcCents, groupThousands, reputationRate } from '../lib/displayFormat';
 import { providerOwnsLegalPages } from '../lib/legalLinks';
 import { purchaseRow } from '../lib/marketplacePresentation';
-import { priceLabel } from '../lib/price';
+import { priceLabel, pricesTaxNote } from '../lib/price';
 import { providerProfilePresentation } from '../lib/providerPresentation';
 
 /** Purchases shown on a seller's page; the rest are on the Activity page. */
@@ -37,6 +37,8 @@ export function ProviderProfilePage({
     : null;
   const owns = providerOwnsLegalPages(provider.legal);
   const identityUrl = providerIdentityUrl(provider.agentCardUrl);
+
+  const taxNote = pricesTaxNote(services.map(({ service }) => service.price));
 
   return (
     <div className="wrap">
@@ -100,6 +102,7 @@ export function ProviderProfilePage({
             </tbody>
           </table>
         </div>
+        {taxNote && <p className="tax-note">{taxNote}</p>}
       </section>
 
       <section className="sec">

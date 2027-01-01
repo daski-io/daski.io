@@ -3,7 +3,7 @@ import { ServiceTile } from '../ServiceTile';
 import { Company } from '../ui/Company';
 import { serviceKey, servicePath, type ServiceCardData } from '../../lib/api';
 import { companyName, turnaroundLabel } from '../../lib/displayFormat';
-import { priceLabel, priceTermSuffix } from '../../lib/price';
+import { priceLabel, pricesTaxNote, priceTermSuffix } from '../../lib/price';
 import {
   filterServicesByCategory,
   populatedCategoryFamilies,
@@ -27,6 +27,7 @@ export function ServicesDirectory({ services, configured, error }: ServicesDirec
     [services],
   );
   const filtered = useMemo(() => filterServicesByCategory(services, filter), [services, filter]);
+  const taxNote = pricesTaxNote(filtered.map((service) => service.price));
 
   return (
     <section id="directory" aria-labelledby="services-title">
@@ -51,10 +52,13 @@ export function ServicesDirectory({ services, configured, error }: ServicesDirec
       ) : !configured || services.length === 0 ? (
         <div className="card empty">No services listed yet.</div>
       ) : (
-        <div className="grid">
-          {/* The gateway-issued canonical service id is the catalog identity. */}
-          {filtered.map((service) => <ServiceCard key={serviceKey(service)} service={service} />)}
-        </div>
+        <>
+          <div className="grid">
+            {/* The gateway-issued canonical service id is the catalog identity. */}
+            {filtered.map((service) => <ServiceCard key={serviceKey(service)} service={service} />)}
+          </div>
+          {taxNote && <p className="tax-note">{taxNote}</p>}
+        </>
       )}
     </section>
   );

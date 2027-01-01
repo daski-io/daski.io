@@ -11,7 +11,7 @@ import {
 } from '../src/lib/api.ts';
 import { fileSizeLimit } from '../src/lib/fileInputs.ts';
 import { within } from '../src/lib/within.ts';
-import { priceLabel, priceTermNote, priceTermSuffix, servicePrice } from '../src/lib/price.ts';
+import { priceLabel, pricesTaxNote, priceTermNote, priceTermSuffix, servicePrice } from '../src/lib/price.ts';
 
 const serviceIndex = JSON.parse(readFileSync(
   new URL('./vectors/public-v3-services.json', import.meta.url),
@@ -372,12 +372,16 @@ test('adds the period a price covers only next to an amount', () => {
   const year = { unit: 'year', count: 1 };
   const fixed = servicePrice([skill('9990000', null)]);
   const quote = servicePrice([skill(null, null)]);
+  const from = servicePrice([skill(null, '1000000')]);
   assert.equal(priceTermSuffix(fixed, year), ' / year');
   assert.equal(priceTermSuffix(fixed, { unit: 'month', count: 3 }), ' / 3 months');
   assert.equal(priceTermNote(fixed, year), 'fixed, 1 year');
-  assert.equal(priceTermNote(servicePrice([skill(null, '1000000')]), year), '1 year');
+  assert.equal(priceTermNote(from, year), '1 year, plus tax where it applies');
+  assert.equal(priceTermNote(from, null), 'plus tax where it applies');
   assert.equal(priceTermSuffix(fixed, null) + priceTermSuffix(quote, year), '');
   assert.equal(priceTermNote(fixed, null) ?? priceTermNote(quote, year), null);
+  assert.equal(pricesTaxNote([fixed, from]), '“From” prices are before tax, where it applies.');
+  assert.equal(pricesTaxNote([fixed, quote]), null);
 });
 
 test('reads the gateway\'s minimum, inputs and optional purchase-starting mark', () => {
