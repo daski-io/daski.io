@@ -78,8 +78,8 @@ export function priceTermSuffix(price: ServicePrice, term: ListingPriceTerm | nu
 
 /**
  * What a service page says under its price, such as "fixed, 1 year"; null when
- * it has nothing to add. A fixed price is the whole price. A "From" price is
- * quoted, and a seller adds the tax it must collect to the quote.
+ * it has nothing to add. One fixed price is the whole price. Behind a "From"
+ * price there can be a quote, and a seller adds the tax it must collect to it.
  */
 export function priceTermNote(price: ServicePrice, term: ListingPriceTerm | null): string | null {
   if (!('amount' in price)) return null;

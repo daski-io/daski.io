@@ -374,3 +374,11 @@ test('the chain check reads mcp.json, and intake names the CLI requirements comm
   assert.match(buy, /values only the provider knows, such as a server's `planId`: use them, never guess/);
   assert.doesNotMatch(buy, /acceptTerms|terms version to accept/);
 });
+
+test('the buying guide says the quote includes tax, and what leaving out buyerLocation can cost', async () => {
+  const buy = await document('/skills/buy.md').text();
+  assert.match(buy, /the quote's price includes it/);
+  assert.match(buy, /Some outcomes take an optional `buyerLocation`/);
+  assert.match(buy, /in the US also the state, for example `\{"country":"US","region":"TX"\}`/);
+  assert.match(buy, /leave the field out; the seller may then add tax at its own rate/);
+});

@@ -26,7 +26,7 @@ Show the quoted service, provider, request, price, network, payer, and terms. Wh
 
 Before a quote, that entry's `listing.startingPrice`, when present, says the least a first purchase of the service costs: `amountAtomic` in millionths of a USDC (`"4800000"` is 4.80 USDC). It is a guide for the user, never the price of their request; only the quote is. It is before tax: a seller adds the tax it must collect to the quote, and the quote's price includes it.
 
-Some outcomes take an optional `buyerLocation`: where the user will use the service, which decides the tax. Send the country, and in the US the state and ZIP code, when you know them; otherwise leave it out. Never guess it.
+Some outcomes take an optional `buyerLocation`: where the user will use the service, which decides the tax. Send the country, and in the US also the state, for example `{"country":"US","region":"TX"}`. Add the ZIP code when you know it: a state where the seller collects tax needs it. If you do not know the country, or the state in the US, leave the field out; the seller may then add tax at its own rate. Never guess it.
 
 ## When the purchase is done
 
