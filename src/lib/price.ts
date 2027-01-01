@@ -76,9 +76,18 @@ export function priceTermSuffix(price: ServicePrice, term: ListingPriceTerm | nu
   return term && 'amount' in price ? ` / ${termWords(term)}` : '';
 }
 
-/** What a service page says under its price, such as "fixed, 1 year"; null when it has nothing to add. */
+/**
+ * What a service page says under its price, such as "fixed, 1 year"; null when
+ * it has nothing to add. A fixed price is the whole price. A "From" price is
+ * quoted, and a seller adds the tax it must collect to the quote.
+ */
 export function priceTermNote(price: ServicePrice, term: ListingPriceTerm | null): string | null {
-  if (!term || !('amount' in price)) return null;
-  const period = `${term.count} ${term.unit}${term.count === 1 ? '' : 's'}`;
-  return price.kind === 'fixed' ? `fixed, ${period}` : period;
+  if (!('amount' in price)) return null;
+  const period = term && `${term.count} ${term.unit}${term.count === 1 ? '' : 's'}`;
+  const notes = price.kind === 'fixed' ? [period && `fixed, ${period}`] : [period, 'plus tax where it applies'];
+  return notes.filter(Boolean).join(', ') || null;
 }
+
+/** What a list of services says once, under its "From" prices; null when it shows none. */
+export const pricesTaxNote = (prices: readonly ServicePrice[]): string | null =>
+  prices.some((price) => price.kind === 'from') ? '“From” prices are before tax, where it applies.' : null;
